@@ -9,6 +9,7 @@ import {
   FlagOutlined,
   Menu as MenuIcon,
   PeopleOutlined,
+  VisibilityOffOutlined,
 } from "@mui/icons-material"
 import {
   Box,
@@ -72,6 +73,13 @@ const NAV_ITEMS: NavItem[] = [
     href: "/admin/reports",
     icon: <FlagOutlined />,
     match: p => p.startsWith("/admin/reports"),
+  },
+  {
+    id: "taken-down",
+    label: "Taken down",
+    href: "/admin/taken-down",
+    icon: <VisibilityOffOutlined />,
+    match: p => p.startsWith("/admin/taken-down"),
   },
 ]
 
