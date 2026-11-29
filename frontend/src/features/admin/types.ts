@@ -2,6 +2,24 @@ export type AdminSummaryActivityDay = {
   day: string
   users: number
   posts: number
+  reports: number
+}
+
+export type AdminSummaryReportsByStatus = {
+  open: number
+  dismissed: number
+  actioned: number
+}
+
+export type AdminSummaryReportsByTargetType = {
+  post: number
+  comment: number
+  user: number
+}
+
+export type AdminSummaryReasonCount = {
+  reason: string
+  count: number
 }
 
 export type AdminSummary = {
@@ -13,6 +31,10 @@ export type AdminSummary = {
   commentsTotal: number
   reportsOpen: number
   postsHidden: number
+  commentsHidden: number
+  reportsByStatus: AdminSummaryReportsByStatus
+  reportsByTargetType: AdminSummaryReportsByTargetType
+  reportsByReason: AdminSummaryReasonCount[]
   activity: AdminSummaryActivityDay[]
   generatedAt: string
 }
