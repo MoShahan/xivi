@@ -82,7 +82,8 @@ const AdminDashboardPage = () => {
             xs: "1fr",
             sm: "repeat(2, minmax(0, 1fr))",
             md: "repeat(3, minmax(0, 1fr))",
-            lg: "repeat(5, minmax(0, 1fr))",
+            lg: "repeat(3, minmax(0, 1fr))",
+            xl: "repeat(7, minmax(0, 1fr))",
           },
           mb: 2.5,
         }}
@@ -102,6 +103,18 @@ const AdminDashboardPage = () => {
         />
         <StatCard label="Posts" value={summary.postsTotal} />
         <StatCard label="Comments" value={summary.commentsTotal} />
+        <StatCard
+          label="Open reports"
+          value={summary.reportsOpen ?? 0}
+          hint="Needs review"
+          accent="#B45309"
+        />
+        <StatCard
+          label="Hidden posts"
+          value={summary.postsHidden ?? 0}
+          hint="Taken down"
+          accent="#78716C"
+        />
       </Box>
 
       <DashboardCharts summary={summary} />
