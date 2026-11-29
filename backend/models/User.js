@@ -87,6 +87,8 @@ const UserSchema = new Schema(
 
 /** Speeds up follower lookups: users whose `following` contains a target id. */
 UserSchema.index({ following: 1 })
+/** Admin user lists + signup activity timeline. */
+UserSchema.index({ createdAt: -1 })
 
 UserSchema.set("toJSON", { transform: stripPassword })
 UserSchema.set("toObject", { transform: stripPassword })

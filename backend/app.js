@@ -4,6 +4,7 @@ import helmet from "helmet"
 import morgan from "morgan"
 
 import { errorHandler } from "./middleware/errorHandler.js"
+import adminRoutes from "./routes/admin.js"
 import authRoutes from "./routes/auth.js"
 import conversationRoutes from "./routes/conversations.js"
 import newsRoutes from "./routes/news.js"
@@ -65,6 +66,7 @@ export function createApp() {
   })
 
   app.use("/auth", authRoutes)
+  app.use("/admin", adminRoutes)
   app.use("/users", userRoutes)
   app.use("/posts", postRoutes)
   app.use("/conversations", conversationRoutes)

@@ -101,4 +101,76 @@ describe("admin moderation API", () => {
       .send({ email: "to-ban@example.com", password: VALID_PASSWORD })
     assert.equal(login.status, 403)
   })
+
+  it("forbids non-admin from admin panel endpoints", async () => {
+    for (const path of ["/admin/summary", "/admin/users", "/admin/posts"]) {
+      const res = await request(getApp()).get(path).set(authHeader(userToken))
+      assert.equal(res.status, 403, path)
+    }
+  })
+
+  it("requires auth for admin panel endpoints", async () => {
+    const res = await request(getApp()).get("/admin/summary")
+    assert.equal(res.status, 401)
+  })
+
+  it("returns admin summary for admin", async () => {
+    const fresh = await request(getApp())
+      .post("/posts")
+      .set(authHeader(userToken))
+      .send({ description: "Summary seed post" })
+    assert.equal(fresh.status, 201)
+    await request(getApp())
+      .post(`/posts/${fresh.body.post._id}/comments`)
+      .set(authHeader(userToken))
+      .send({ text: "Summary seed comment" })
+
+    const res = await request(getApp()).get("/admin/summary").set(authHeader(adminToken))
+    assert.equal(res.status, 200, JSON.stringify(res.body))
+    assert.ok(res.body.usersTotal >= 2)
+    assert.ok(res.body.postsTotal >= 1)
+    assert.ok(res.body.commentsTotal >= 1)
+    assert.ok(Array.isArray(res.body.activity))
+    assert.equal(res.body.activity.length, 14)
+    assert.ok(res.body.generatedAt)
+  })
+
+  it("lists users for admin including email and status filters", async () => {
+    const res = await request(getApp())
+      .get("/admin/users")
+      .query({ q: "member-test", status: "active" })
+      .set(authHeader(adminToken))
+    assert.equal(res.status, 200, JSON.stringify(res.body))
+    assert.ok(Array.isArray(res.body.users))
+    assert.ok(res.body.users.length >= 1)
+    const row = res.body.users.find(u => u.email === "member-test@example.com")
+    assert.ok(row)
+    assert.equal(row.isActive, true)
+    assert.ok(Object.prototype.hasOwnProperty.call(row, "email"))
+
+    const deactivated = await request(getApp())
+      .get("/admin/users")
+      .query({ status: "deactivated" })
+      .set(authHeader(adminToken))
+    assert.equal(deactivated.status, 200)
+    assert.ok(deactivated.body.users.every(u => u.isActive === false))
+  })
+
+  it("lists posts for admin", async () => {
+    const created = await request(getApp())
+      .post("/posts")
+      .set(authHeader(userToken))
+      .send({ description: "Admin list unique phrase xyz" })
+    assert.equal(created.status, 201)
+
+    const res = await request(getApp())
+      .get("/admin/posts")
+      .query({ q: "unique phrase xyz" })
+      .set(authHeader(adminToken))
+    assert.equal(res.status, 200, JSON.stringify(res.body))
+    assert.ok(res.body.posts.length >= 1)
+    assert.equal(res.body.posts[0].description.includes("unique phrase xyz"), true)
+    assert.ok(Object.prototype.hasOwnProperty.call(res.body.posts[0], "likeCount"))
+    assert.ok(Object.prototype.hasOwnProperty.call(res.body.posts[0], "commentCount"))
+  })
 })
