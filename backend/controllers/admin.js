@@ -1,4 +1,3 @@
-import { createdAtFilter, pageFromDocs, parseCursorPagination } from "../lib/pagination.js"
 import { DEFAULT_AVATAR_COLOR } from "../lib/profileColors.js"
 import Post from "../models/Post.js"
 import User from "../models/User.js"
@@ -11,14 +10,32 @@ const DESCRIPTION_PREVIEW = 160
 const ADMIN_USER_FIELDS =
   "_id firstName lastName email picturePath avatarColor role isActive createdAt deactivatedAt"
 
-function parseAdminListPagination(query = {}) {
+function parseAdminPagePagination(query = {}) {
   const rawLimit = Number.parseInt(String(query.limit ?? String(ADMIN_LIST_DEFAULT)), 10)
   const limit = Math.min(
     ADMIN_LIST_MAX,
     Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : ADMIN_LIST_DEFAULT
   )
-  const { cursorDate } = parseCursorPagination({ ...query, limit: String(limit) })
-  return { limit, cursorDate }
+  const rawPage = Number.parseInt(String(query.page ?? "1"), 10)
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1
+  return { limit, page, skip: (page - 1) * limit }
+}
+
+/** @returns {{ sort: "createdAt" | "name", order: "asc" | "desc" }} */
+function parseAdminUserSort(query = {}) {
+  const sortRaw = typeof query.sort === "string" ? query.sort.trim().toLowerCase() : "createdAt"
+  const sort = sortRaw === "name" ? "name" : "createdAt"
+  const orderRaw = typeof query.order === "string" ? query.order.trim().toLowerCase() : "desc"
+  const order = orderRaw === "asc" ? "asc" : "desc"
+  return { sort, order }
+}
+
+function adminUserSortSpec(sort, order) {
+  const dir = order === "asc" ? 1 : -1
+  if (sort === "name") {
+    return { lastName: dir, firstName: dir, _id: dir }
+  }
+  return { createdAt: dir, _id: dir }
 }
 
 function escapeRegex(raw) {
@@ -126,17 +143,20 @@ export const getAdminSummary = async (req, res, next) => {
 }
 
 /**
- * GET /admin/users?q=&status=&limit=&cursor=
+ * GET /admin/users?q=&status=&sort=&order=&page=&limit=
  * status: all | active | deactivated | admin
+ * sort: createdAt | name
+ * order: asc | desc
  */
 export const listAdminUsers = async (req, res, next) => {
   try {
-    const { limit, cursorDate } = parseAdminListPagination(req.query)
+    const { limit, page, skip } = parseAdminPagePagination(req.query)
+    const { sort, order } = parseAdminUserSort(req.query)
     const q = typeof req.query.q === "string" ? req.query.q.trim() : ""
     const statusRaw = typeof req.query.status === "string" ? req.query.status.trim().toLowerCase() : "all"
     const status = ["active", "deactivated", "admin", "all"].includes(statusRaw) ? statusRaw : "all"
 
-    const filter = { ...createdAtFilter({ cursorDate }) }
+    const filter = {}
 
     if (status === "active") {
       filter.isActive = { $ne: false }
@@ -153,11 +173,13 @@ export const listAdminUsers = async (req, res, next) => {
 
     const docs = await User.find(filter)
       .select(ADMIN_USER_FIELDS)
-      .sort({ createdAt: -1 })
+      .sort(adminUserSortSpec(sort, order))
+      .skip(skip)
       .limit(limit + 1)
       .lean()
 
-    const { pageDocs, nextCursor, hasMore } = pageFromDocs(docs, limit)
+    const hasMore = docs.length > limit
+    const pageDocs = hasMore ? docs.slice(0, limit) : docs
 
     res.status(200).json({
       users: pageDocs.map(u => ({
@@ -172,33 +194,77 @@ export const listAdminUsers = async (req, res, next) => {
         createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : undefined,
         deactivatedAt: u.deactivatedAt ? new Date(u.deactivatedAt).toISOString() : null,
       })),
-      nextCursor,
+      page,
       hasMore,
+      sort,
+      order,
     })
   } catch (e) {
     next(e)
   }
 }
 
+/** @returns {{ sort: "createdAt" | "likes" | "comments", order: "asc" | "desc" }} */
+function parseAdminPostSort(query = {}) {
+  const sortRaw = typeof query.sort === "string" ? query.sort.trim().toLowerCase() : "createdAt"
+  const sort = sortRaw === "likes" || sortRaw === "comments" ? sortRaw : "createdAt"
+  const orderRaw = typeof query.order === "string" ? query.order.trim().toLowerCase() : "desc"
+  const order = orderRaw === "asc" ? "asc" : "desc"
+  return { sort, order }
+}
+
+function adminPostSortSpec(sort, order) {
+  const dir = order === "asc" ? 1 : -1
+  if (sort === "likes") return { likeCount: dir, _id: dir }
+  if (sort === "comments") return { commentCount: dir, _id: dir }
+  return { createdAt: dir, _id: dir }
+}
+
 /**
- * GET /admin/posts?q=&limit=&cursor=
+ * GET /admin/posts?q=&sort=&order=&page=&limit=
+ * sort: createdAt | likes | comments
+ * order: asc | desc
  */
 export const listAdminPosts = async (req, res, next) => {
   try {
-    const { limit, cursorDate } = parseAdminListPagination(req.query)
+    const { limit, page, skip } = parseAdminPagePagination(req.query)
+    const { sort, order } = parseAdminPostSort(req.query)
     const q = typeof req.query.q === "string" ? req.query.q.trim() : ""
 
-    const filter = { ...createdAtFilter({ cursorDate }) }
+    const filter = {}
     if (q) {
       filter.description = new RegExp(escapeRegex(q), "i")
     }
 
-    const docs = await Post.find(filter)
-      .sort({ createdAt: -1 })
-      .limit(limit + 1)
-      .lean()
+    const docs = await Post.aggregate([
+      { $match: filter },
+      {
+        $addFields: {
+          likeCount: {
+            $size: {
+              $objectToArray: { $ifNull: ["$likes", {}] },
+            },
+          },
+          commentCount: { $size: { $ifNull: ["$comments", []] } },
+        },
+      },
+      { $sort: adminPostSortSpec(sort, order) },
+      { $skip: skip },
+      { $limit: limit + 1 },
+      {
+        $project: {
+          userId: 1,
+          description: 1,
+          url: 1,
+          createdAt: 1,
+          likeCount: 1,
+          commentCount: 1,
+        },
+      },
+    ])
 
-    const { pageDocs, nextCursor, hasMore } = pageFromDocs(docs, limit)
+    const hasMore = docs.length > limit
+    const pageDocs = hasMore ? docs.slice(0, limit) : docs
 
     const authorIds = [...new Set(pageDocs.map(p => String(p.userId)).filter(Boolean))]
     const authors = authorIds.length
@@ -211,9 +277,6 @@ export const listAdminPosts = async (req, res, next) => {
     res.status(200).json({
       posts: pageDocs.map(p => {
         const author = authorById[String(p.userId)]
-        const likes = p.likes instanceof Map ? p.likes : p.likes || {}
-        const likeCount =
-          likes instanceof Map ? likes.size : typeof likes === "object" ? Object.keys(likes).length : 0
         const description = typeof p.description === "string" ? p.description : ""
         return {
           _id: String(p._id),
@@ -224,8 +287,8 @@ export const listAdminPosts = async (req, res, next) => {
               : description,
           url: p.url || "",
           createdAt: p.createdAt ? new Date(p.createdAt).toISOString() : undefined,
-          likeCount,
-          commentCount: Array.isArray(p.comments) ? p.comments.length : 0,
+          likeCount: p.likeCount || 0,
+          commentCount: p.commentCount || 0,
           user: author
             ? {
                 _id: String(author._id),
@@ -237,8 +300,10 @@ export const listAdminPosts = async (req, res, next) => {
             : null,
         }
       }),
-      nextCursor,
+      page,
       hasMore,
+      sort,
+      order,
     })
   } catch (e) {
     next(e)

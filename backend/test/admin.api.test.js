@@ -3,6 +3,8 @@ import { after, before, describe, it } from "node:test"
 
 import request from "supertest"
 
+import Notification from "../models/Notification.js"
+
 import { authHeader, getApp, registerUser, startTestApp, stopTestApp, VALID_PASSWORD } from "./helpers.js"
 
 describe("admin moderation API", () => {
@@ -71,6 +73,15 @@ describe("admin moderation API", () => {
 
     const delPost = await request(getApp()).delete(`/posts/${postId}`).set(authHeader(adminToken))
     assert.equal(delPost.status, 200)
+
+    // createNotification is fire-and-forget; give it a brief tick.
+    await new Promise(r => setTimeout(r, 50))
+    const notes = await Notification.find({
+      recipient: userId,
+      type: "admin_post_delete",
+    }).lean()
+    assert.ok(notes.length >= 1)
+    assert.equal(notes[0].postId, null)
   })
 
   it("forbids non-admin from deactivating users", async () => {
@@ -156,6 +167,31 @@ describe("admin moderation API", () => {
     assert.ok(deactivated.body.users.every(u => u.isActive === false))
   })
 
+  it("sorts admin users by name and createdAt", async () => {
+    const byNameAsc = await request(getApp())
+      .get("/admin/users")
+      .query({ sort: "name", order: "asc", limit: 30 })
+      .set(authHeader(adminToken))
+    assert.equal(byNameAsc.status, 200, JSON.stringify(byNameAsc.body))
+    assert.equal(byNameAsc.body.sort, "name")
+    assert.equal(byNameAsc.body.order, "asc")
+    const names = byNameAsc.body.users.map(u => `${u.lastName} ${u.firstName}`.toLowerCase())
+    const sorted = [...names].sort((a, b) => a.localeCompare(b))
+    assert.deepEqual(names, sorted)
+
+    const byNewest = await request(getApp())
+      .get("/admin/users")
+      .query({ sort: "createdAt", order: "desc", limit: 30 })
+      .set(authHeader(adminToken))
+    assert.equal(byNewest.status, 200)
+    assert.equal(byNewest.body.sort, "createdAt")
+    assert.equal(byNewest.body.order, "desc")
+    const times = byNewest.body.users.map(u => new Date(u.createdAt).getTime())
+    for (let i = 1; i < times.length; i++) {
+      assert.ok(times[i - 1] >= times[i])
+    }
+  })
+
   it("lists posts for admin", async () => {
     const created = await request(getApp())
       .post("/posts")
@@ -172,5 +208,34 @@ describe("admin moderation API", () => {
     assert.equal(res.body.posts[0].description.includes("unique phrase xyz"), true)
     assert.ok(Object.prototype.hasOwnProperty.call(res.body.posts[0], "likeCount"))
     assert.ok(Object.prototype.hasOwnProperty.call(res.body.posts[0], "commentCount"))
+  })
+
+  it("sorts admin posts by likes", async () => {
+    const low = await request(getApp())
+      .post("/posts")
+      .set(authHeader(userToken))
+      .send({ description: "Low likes sort post" })
+    assert.equal(low.status, 201)
+    const high = await request(getApp())
+      .post("/posts")
+      .set(authHeader(userToken))
+      .send({ description: "High likes sort post" })
+    assert.equal(high.status, 201)
+    const like = await request(getApp())
+      .patch(`/posts/${high.body.post._id}/like`)
+      .set(authHeader(adminToken))
+    assert.equal(like.status, 200)
+
+    const res = await request(getApp())
+      .get("/admin/posts")
+      .query({ sort: "likes", order: "desc", limit: 30 })
+      .set(authHeader(adminToken))
+    assert.equal(res.status, 200, JSON.stringify(res.body))
+    assert.equal(res.body.sort, "likes")
+    assert.equal(res.body.order, "desc")
+    assert.ok(res.body.posts.length >= 2)
+    for (let i = 1; i < res.body.posts.length; i++) {
+      assert.ok(res.body.posts[i - 1].likeCount >= res.body.posts[i].likeCount)
+    }
   })
 })
