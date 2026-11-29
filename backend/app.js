@@ -10,6 +10,7 @@ import conversationRoutes from "./routes/conversations.js"
 import newsRoutes from "./routes/news.js"
 import notificationRoutes from "./routes/notifications.js"
 import postRoutes from "./routes/posts.js"
+import reportRoutes from "./routes/reports.js"
 import settingsRoutes from "./routes/settings.js"
 import userRoutes from "./routes/users.js"
 
@@ -69,6 +70,7 @@ export function createApp() {
   app.use("/admin", adminRoutes)
   app.use("/users", userRoutes)
   app.use("/posts", postRoutes)
+  app.use("/reports", reportRoutes)
   app.use("/conversations", conversationRoutes)
   app.use("/notifications", notificationRoutes)
   app.use("/news", newsRoutes)
