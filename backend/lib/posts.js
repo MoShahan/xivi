@@ -181,10 +181,13 @@ export async function withAuthors(posts, options = {}) {
 
   const byId = Object.fromEntries(users.map(u => [String(u._id), u]))
 
+  const includeHiddenComments = Boolean(options.includeHiddenComments)
+
   return list.map(post => {
     const author = byId[String(post.userId)]
     const comments = (post.comments || []).filter(c => {
       if (typeof c === "string") return true
+      if (!includeHiddenComments && c?.isHiddenByAdmin) return false
       const uid = c?.userId ? String(c.userId) : ""
       return !uid || !hideSet.has(uid)
     })
