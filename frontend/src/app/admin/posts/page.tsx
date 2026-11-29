@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { DeleteOutlined, OpenInNew, Search as SearchIcon } from "@mui/icons-material"
+import { OpenInNew, Search as SearchIcon, VisibilityOffOutlined } from "@mui/icons-material"
 import {
   Box,
   CircularProgress,
@@ -31,8 +31,6 @@ import { api, mediaUrl } from "@/lib/api"
 import { getErrorMessage } from "@/lib/errors"
 import { useToast } from "@/providers/ToastProvider"
 
-const UNDO_MS = 5000
-
 const AdminPostsPage = () => {
   const theme = useTheme()
   const router = useRouter()
@@ -47,23 +45,9 @@ const AdminPostsPage = () => {
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<AdminPostRow | null>(null)
+  const [hideBusy, setHideBusy] = useState(false)
   const loadingMoreRef = useRef(false)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
-  const pendingDeleteRef = useRef<{
-    postId: string
-    timer: number
-    snapshot: AdminPostRow
-    index: number
-  } | null>(null)
-
-  const clearPendingDelete = useCallback(() => {
-    if (pendingDeleteRef.current) {
-      window.clearTimeout(pendingDeleteRef.current.timer)
-      pendingDeleteRef.current = null
-    }
-  }, [])
-
-  useEffect(() => () => clearPendingDelete(), [clearPendingDelete])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -138,50 +122,18 @@ const AdminPostsPage = () => {
     return () => observer.disconnect()
   }, [hasMore, loading, posts.length, loadMore])
 
-  const scheduleDelete = (row: AdminPostRow) => {
-    const index = posts.findIndex(p => p._id === row._id)
-    const snapshot: AdminPostRow = { ...row }
-    clearPendingDelete()
-
-    setPosts(prev => prev.filter(p => p._id !== row._id))
-
-    const timer = window.setTimeout(() => {
-      pendingDeleteRef.current = null
-      void (async () => {
-        try {
-          await api.delete(`/posts/${row._id}`)
-        } catch (err: unknown) {
-          setPosts(prev => {
-            if (prev.some(p => p._id === snapshot._id)) return prev
-            const next = [...prev]
-            const insertAt = index >= 0 ? Math.min(index, next.length) : next.length
-            next.splice(insertAt, 0, snapshot)
-            return next
-          })
-          toastError(getErrorMessage(err, "Could not delete post"))
-        }
-      })()
-    }, UNDO_MS)
-
-    pendingDeleteRef.current = { postId: row._id, timer, snapshot, index }
-
-    success("Post deleted", {
-      duration: UNDO_MS,
-      actionLabel: "Undo",
-      onAction: () => {
-        if (pendingDeleteRef.current?.postId !== row._id) return
-        window.clearTimeout(pendingDeleteRef.current.timer)
-        const insertAt = pendingDeleteRef.current.index
-        pendingDeleteRef.current = null
-        setPosts(prev => {
-          if (prev.some(p => p._id === snapshot._id)) return prev
-          const next = [...prev]
-          const at = insertAt >= 0 ? Math.min(insertAt, next.length) : next.length
-          next.splice(at, 0, snapshot)
-          return next
-        })
-      },
-    })
+  const hidePost = async (row: AdminPostRow) => {
+    setHideBusy(true)
+    try {
+      await api.delete(`/posts/${row._id}`)
+      setPosts(prev => prev.filter(p => p._id !== row._id))
+      setDeleteTarget(null)
+      success("Post hidden - restore from Taken down")
+    } catch (err: unknown) {
+      toastError(getErrorMessage(err, "Could not hide post"))
+    } finally {
+      setHideBusy(false)
+    }
   }
 
   const formatPosted = (iso?: string) => {
@@ -197,7 +149,8 @@ const AdminPostsPage = () => {
         Posts
       </Typography>
       <Typography sx={{ color: "text.secondary", mb: 2, lineHeight: 1.5 }}>
-        Browse recent posts and remove content that violates community rules.
+        Browse recent posts and hide content that violates community rules. Hidden posts stay in Taken
+        down so you can restore them.
       </Typography>
 
       <Box
@@ -351,15 +304,15 @@ const AdminPostsPage = () => {
                         <OpenInNew fontSize="small" />
                       </IconButton>
                     </Tooltip>
-                    <Tooltip title="Delete post">
+                    <Tooltip title="Hide post">
                       <span>
                         <IconButton
-                          aria-label="Delete post"
+                          aria-label="Hide post"
                           size="small"
                           color="error"
                           onClick={() => setDeleteTarget(row)}
                         >
-                          <DeleteOutlined fontSize="small" />
+                          <VisibilityOffOutlined fontSize="small" />
                         </IconButton>
                       </span>
                     </Tooltip>
@@ -384,16 +337,15 @@ const AdminPostsPage = () => {
 
       <AdminConfirmDialog
         open={Boolean(deleteTarget)}
-        title="Delete post?"
-        description="The post will be removed. You can undo this from the toast for a few seconds before it is permanently deleted."
-        confirmLabel="Delete"
+        title="Hide post?"
+        description="The post will be hidden from members. You can restore it later from Admin → Taken down."
+        confirmLabel="Hide"
         confirmColor="error"
-        onClose={() => setDeleteTarget(null)}
+        busy={hideBusy}
+        onClose={() => !hideBusy && setDeleteTarget(null)}
         onConfirm={() => {
           if (!deleteTarget) return
-          const target = deleteTarget
-          setDeleteTarget(null)
-          scheduleDelete(target)
+          void hidePost(deleteTarget)
         }}
       />
     </Box>
