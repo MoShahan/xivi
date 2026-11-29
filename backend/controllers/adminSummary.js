@@ -5,6 +5,7 @@ import {
   emptyActivitySeries,
 } from "../lib/adminStats.js"
 import Post from "../models/Post.js"
+import Report from "../models/Report.js"
 import User from "../models/User.js"
 
 /**
@@ -21,6 +22,8 @@ export const getAdminSummary = async (req, res, next) => {
       usersAdmin,
       postsTotal,
       commentsTotal,
+      reportsOpen,
+      postsHidden,
       userActivity,
       postActivity,
     ] = await Promise.all([
@@ -28,8 +31,10 @@ export const getAdminSummary = async (req, res, next) => {
       User.countDocuments({ isActive: { $ne: false } }),
       User.countDocuments({ isActive: false }),
       User.countDocuments({ role: "admin" }),
-      Post.countDocuments({}),
+      Post.countDocuments({ isHiddenByAdmin: { $ne: true } }),
       countCommentsTotal(),
+      Report.countDocuments({ status: "open" }),
+      Post.countDocuments({ isHiddenByAdmin: true }),
       activityByDay(User, since),
       activityByDay(Post, since),
     ])
@@ -52,6 +57,8 @@ export const getAdminSummary = async (req, res, next) => {
       usersAdmin,
       postsTotal,
       commentsTotal,
+      reportsOpen,
+      postsHidden,
       activity,
       generatedAt: new Date().toISOString(),
     })

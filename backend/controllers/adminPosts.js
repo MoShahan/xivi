@@ -17,7 +17,7 @@ export const listAdminPosts = async (req, res, next) => {
     const { sort, order } = parseAdminPostSort(req.query)
     const q = typeof req.query.q === "string" ? req.query.q.trim() : ""
 
-    const filter = {}
+    const filter = { isHiddenByAdmin: { $ne: true } }
     if (q) {
       filter.description = new RegExp(escapeRegex(q), "i")
     }
@@ -31,7 +31,15 @@ export const listAdminPosts = async (req, res, next) => {
               $objectToArray: { $ifNull: ["$likes", {}] },
             },
           },
-          commentCount: { $size: { $ifNull: ["$comments", []] } },
+          commentCount: {
+            $size: {
+              $filter: {
+                input: { $ifNull: ["$comments", []] },
+                as: "c",
+                cond: { $ne: ["$$c.isHiddenByAdmin", true] },
+              },
+            },
+          },
         },
       },
       { $sort: adminPostSortSpec(sort, order) },
