@@ -12,6 +12,14 @@ const MentionSchema = new Schema(
   { _id: false }
 )
 
+const AdminHideFields = {
+  /** Soft-hide by admin (owner delete remains hard). */
+  isHiddenByAdmin: { type: Boolean, default: false },
+  hiddenAt: { type: Date, default: null },
+  hiddenBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+  hideReason: { type: String, default: "" },
+}
+
 const CommentSchema = new Schema(
   {
     userId: { type: String, required: true },
@@ -20,6 +28,7 @@ const CommentSchema = new Schema(
     mentions: { type: [MentionSchema], default: [] },
     /** Set only when the comment text is edited. */
     editedAt: { type: Date, default: null },
+    ...AdminHideFields,
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 )
@@ -34,12 +43,14 @@ const PostSchema = new Schema(
     mentions: { type: [MentionSchema], default: [] },
     /** Set only when description or image is edited (not likes / comments). */
     editedAt: { type: Date, default: null },
+    ...AdminHideFields,
   },
   { timestamps: true }
 )
 
 PostSchema.index({ userId: 1, createdAt: -1 })
 PostSchema.index({ createdAt: -1 })
+PostSchema.index({ isHiddenByAdmin: 1, hiddenAt: -1 })
 
 const Post = mongoose.model("Post", PostSchema)
 
