@@ -2,12 +2,30 @@ import { assertNotBlocked, assertVisibleUser, excludeHiddenAuthors, hiddenUserId
 import { assertFeatureEnabled } from "../lib/features.js"
 import { uploadImageBuffer } from "../lib/imagekit.js"
 import { newlyMentionedUserIds, resolveMentions } from "../lib/mentions.js"
+import { applyHideComment, applyHidePost, excludeHiddenPosts } from "../lib/moderation.js"
 import { createNotification } from "../lib/notifications.js"
 import { createdAtFilter, pageFromDocs, parseCursorPagination } from "../lib/pagination.js"
 import { COMMENTS_PER_POST_MAX, graphemeLength, POST_DESCRIPTION_MAX } from "../lib/postLimits.js"
 import { likesMapKeys, parseLikersPagination, resolveLikersPage, withAuthors } from "../lib/posts.js"
 import Post from "../models/Post.js"
 import User from "../models/User.js"
+
+/** Member-facing: treat admin-hidden posts as missing (admins may still view). */
+function assertPostVisible(post, req) {
+  if (!post) {
+    const err = new Error("Post not found")
+    err.status = 404
+    err.expose = true
+    throw err
+  }
+  if (post.isHiddenByAdmin && req?.user?.role !== "admin") {
+    const err = new Error("Post not found")
+    err.status = 404
+    err.expose = true
+    throw err
+  }
+  return post
+}
 
 function notifyMentions({ recipientIds, actorId, postId, commentId = null }) {
   for (const recipientId of recipientIds || []) {
@@ -21,8 +39,11 @@ function notifyMentions({ recipientIds, actorId, postId, commentId = null }) {
   }
 }
 
-async function presentPosts(req, posts) {
-  return withAuthors(posts, { hideUserIds: await hiddenUserIdsForRequest(req) })
+async function presentPosts(req, posts, options = {}) {
+  return withAuthors(posts, {
+    hideUserIds: await hiddenUserIdsForRequest(req),
+    includeHiddenComments: Boolean(options.includeHiddenComments),
+  })
 }
 
 export const createPost = async (req, res, next) => {
@@ -94,7 +115,7 @@ export const getFeed = async (req, res, next) => {
     const scope = scopeRaw === "friends" || scopeRaw === "following" || scopeRaw === "network" ? "friends" : "all"
 
     const { limit, cursorDate, sinceDate } = parseCursorPagination(req.query)
-    const filter = createdAtFilter({ sinceDate, cursorDate })
+    const filter = excludeHiddenPosts(createdAtFilter({ sinceDate, cursorDate }))
 
     const hidden = await hiddenUserIdsForRequest(req)
 
@@ -135,11 +156,16 @@ export const getPost = async (req, res, next) => {
   try {
     const { postId } = req.params
     const post = await Post.findById(postId)
-    if (!post) {
-      return res.status(404).json({ error: "Post not found" })
+    try {
+      assertPostVisible(post, req)
+    } catch (err) {
+      if (err.status === 404) return res.status(404).json({ error: err.message })
+      throw err
     }
     await assertVisibleUser(req, post.userId, "Post not found")
-    const [formatted] = await presentPosts(req, [post])
+    const [formatted] = await presentPosts(req, [post], {
+      includeHiddenComments: req.user?.role === "admin",
+    })
     res.status(200).json(formatted)
   } catch (e) {
     next(e)
@@ -151,7 +177,7 @@ export const getUserPosts = async (req, res, next) => {
     const { userId } = req.params
     await assertVisibleUser(req, userId)
     const { limit, cursorDate, sinceDate } = parseCursorPagination(req.query)
-    const filter = { userId, ...createdAtFilter({ sinceDate, cursorDate }) }
+    const filter = excludeHiddenPosts({ userId, ...createdAtFilter({ sinceDate, cursorDate }) })
     const docs = await Post.find(filter)
       .sort({ createdAt: -1 })
       .limit(limit + 1)
@@ -177,8 +203,11 @@ export const likePost = async (req, res, next) => {
     await assertFeatureEnabled(req, "likesPosts")
 
     const post = await Post.findById(postId)
-    if (!post) {
-      return res.status(404).json({ error: "Post not found" })
+    try {
+      assertPostVisible(post, req)
+    } catch (err) {
+      if (err.status === 404) return res.status(404).json({ error: err.message })
+      throw err
     }
 
     await assertNotBlocked(userId, post.userId)
@@ -251,8 +280,11 @@ export const addComment = async (req, res, next) => {
     }
 
     const post = await Post.findById(postId)
-    if (!post) {
-      return res.status(404).json({ error: "Post not found" })
+    try {
+      assertPostVisible(post, req)
+    } catch (err) {
+      if (err.status === 404) return res.status(404).json({ error: err.message })
+      throw err
     }
     await assertNotBlocked(userId, post.userId)
     if ((post.comments?.length || 0) >= COMMENTS_PER_POST_MAX) {
@@ -481,6 +513,27 @@ export const deleteComment = async (req, res, next) => {
       await assertFeatureEnabled(req, "commentsDelete")
     }
 
+    // Admin removing someone else's comment → soft-hide (recoverable). Owner (or admin own) → hard delete.
+    const adminModerationHide = isAdmin && !isOwner
+    if (adminModerationHide) {
+      if (comment.isHiddenByAdmin) {
+        return res.status(400).json({ error: "Comment is already hidden" })
+      }
+      const authorId = String(comment.userId)
+      applyHideComment(comment, userId, "admin_remove")
+      await post.save()
+      void createNotification({
+        recipientId: authorId,
+        actorId: userId,
+        type: "admin_comment_hide",
+        postId: String(post._id),
+        commentId: String(comment._id),
+        skipBlockCheck: true,
+      })
+      const [formatted] = await presentPosts(req, [post])
+      return res.status(200).json({ message: "Comment hidden", updatedPost: formatted, hidden: true })
+    }
+
     comment.deleteOne()
     await post.save()
 
@@ -515,12 +568,14 @@ export const deletePost = async (req, res, next) => {
 
     const authorId = String(post.userId)
 
-    await Post.findByIdAndDelete(postId)
-    // Drop deleted post from everyone's bookmarks.
-    await User.updateMany({ savedPosts: postId }, { $pull: { savedPosts: postId } })
-
-    // Notify the author when an admin removes someone else's post (no post link - content is gone).
-    if (isAdmin && !isOwner) {
+    // Admin removing someone else's post → soft-hide. Owner (or admin own) → hard delete.
+    const adminModerationHide = isAdmin && !isOwner
+    if (adminModerationHide) {
+      if (post.isHiddenByAdmin) {
+        return res.status(400).json({ error: "Post is already hidden" })
+      }
+      applyHidePost(post, userId, "admin_remove")
+      await post.save()
       void createNotification({
         recipientId: authorId,
         actorId: userId,
@@ -528,7 +583,12 @@ export const deletePost = async (req, res, next) => {
         postId: null,
         skipBlockCheck: true,
       })
+      return res.status(200).json({ message: "Post hidden", postId, hidden: true })
     }
+
+    await Post.findByIdAndDelete(postId)
+    // Drop deleted post from everyone's bookmarks.
+    await User.updateMany({ savedPosts: postId }, { $pull: { savedPosts: postId } })
 
     res.status(200).json({ message: "Post deleted", postId })
   } catch (e) {
@@ -722,10 +782,12 @@ export const getSavedPosts = async (req, res, next) => {
     }
 
     const hidden = await hiddenUserIdsForRequest(req)
-    const posts = await Post.find({
-      _id: { $in: sliceIds },
-      ...(hidden.length ? { userId: { $nin: hidden } } : {}),
-    })
+    const posts = await Post.find(
+      excludeHiddenPosts({
+        _id: { $in: sliceIds },
+        ...(hidden.length ? { userId: { $nin: hidden } } : {}),
+      })
+    )
     const byId = Object.fromEntries(posts.map(p => [String(p._id), p]))
     const ordered = sliceIds.map(id => byId[id]).filter(Boolean)
     const nextCursor = hasMore ? sliceIds[sliceIds.length - 1] : null
@@ -753,10 +815,10 @@ export const getLikedPosts = async (req, res, next) => {
 
     const { limit, cursorDate } = parseCursorPagination(req.query)
     const hidden = await hiddenUserIdsForRequest(req)
-    const filter = {
+    const filter = excludeHiddenPosts({
       [`likes.${userId}`]: true,
       ...(cursorDate ? { createdAt: { $lt: cursorDate } } : {}),
-    }
+    })
     excludeHiddenAuthors(filter, hidden)
     const docs = await Post.find(filter)
       .sort({ createdAt: -1 })
@@ -785,10 +847,10 @@ export const getCommentedPosts = async (req, res, next) => {
 
     const { limit, cursorDate } = parseCursorPagination(req.query)
     const hidden = await hiddenUserIdsForRequest(req)
-    const filter = {
+    const filter = excludeHiddenPosts({
       "comments.userId": String(userId),
       ...(cursorDate ? { createdAt: { $lt: cursorDate } } : {}),
-    }
+    })
     excludeHiddenAuthors(filter, hidden)
     const docs = await Post.find(filter)
       .sort({ createdAt: -1 })
