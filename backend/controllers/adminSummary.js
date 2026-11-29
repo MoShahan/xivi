@@ -2,14 +2,16 @@ import {
   activityByDay,
   activityWindowStart,
   countCommentsTotal,
+  countHiddenComments,
   emptyActivitySeries,
+  reportBreakdowns,
 } from "../lib/adminStats.js"
 import Post from "../models/Post.js"
 import Report from "../models/Report.js"
 import User from "../models/User.js"
 
 /**
- * GET /admin/summary - dashboard totals + 14-day activity (admin only).
+ * GET /admin/summary - dashboard totals + chart series (admin only).
  */
 export const getAdminSummary = async (req, res, next) => {
   try {
@@ -24,8 +26,11 @@ export const getAdminSummary = async (req, res, next) => {
       commentsTotal,
       reportsOpen,
       postsHidden,
+      commentsHidden,
       userActivity,
       postActivity,
+      reportActivity,
+      reportCharts,
     ] = await Promise.all([
       User.countDocuments({}),
       User.countDocuments({ isActive: { $ne: false } }),
@@ -35,8 +40,11 @@ export const getAdminSummary = async (req, res, next) => {
       countCommentsTotal(),
       Report.countDocuments({ status: "open" }),
       Post.countDocuments({ isHiddenByAdmin: true }),
+      countHiddenComments(),
       activityByDay(User, since),
       activityByDay(Post, since),
+      activityByDay(Report, since),
+      reportBreakdowns(),
     ])
 
     const activity = emptyActivitySeries(since)
@@ -49,6 +57,10 @@ export const getAdminSummary = async (req, res, next) => {
       const slot = byDay[row._id]
       if (slot) slot.posts = row.count
     }
+    for (const row of reportActivity) {
+      const slot = byDay[row._id]
+      if (slot) slot.reports = row.count
+    }
 
     res.status(200).json({
       usersTotal,
@@ -59,6 +71,10 @@ export const getAdminSummary = async (req, res, next) => {
       commentsTotal,
       reportsOpen,
       postsHidden,
+      commentsHidden,
+      reportsByStatus: reportCharts.byStatus,
+      reportsByTargetType: reportCharts.byTargetType,
+      reportsByReason: reportCharts.byReason,
       activity,
       generatedAt: new Date().toISOString(),
     })

@@ -261,6 +261,10 @@ describe("reports + soft-hide moderation API", () => {
     assert.ok(typeof summary.body.reportsOpen === "number")
     assert.ok(summary.body.reportsOpen >= 1)
     assert.ok(typeof summary.body.postsHidden === "number")
+    assert.ok(summary.body.reportsByStatus.open >= 1)
+    assert.ok(summary.body.reportsByTargetType.user >= 1)
+    assert.ok(summary.body.reportsByReason.some(r => r.reason === "spam" && r.count >= 1))
+    assert.ok(summary.body.activity.every(d => typeof d.reports === "number"))
   })
 
   it("owner hard-deletes a post (not listed in taken-down)", async () => {
