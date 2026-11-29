@@ -114,7 +114,7 @@ Full feature list for the current app, plus planned items for a later release.
 - Admins are normal users with `role: admin`
 - Promotion from **`ADMIN_EMAILS`** in local `backend/.env` on password login only (not committed; not on register/OAuth signup)
 - In-app admin section at `/admin` (own sidebar; Admin link in the main rail for admins only)
-  - **Dashboard** - totals, open reports, hidden posts, active vs deactivated pie chart, 14-day signup/post activity
+  - **Dashboard** - totals, open reports, hidden posts/comments, user-status pie, 14-day signup/post/report activity, reports by status/target/reason, moderation snapshot bar
   - **Users** - search/filter/sort (name or created date, asc/desc), open profile, deactivate / reactivate
   - **Posts** - search/sort (date, likes, comments), open post, **hide** (soft; recoverable)
   - **Reports** - inbox for post / comment / user reports; dismiss, hide content, or deactivate
