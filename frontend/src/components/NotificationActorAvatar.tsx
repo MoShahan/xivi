@@ -1,6 +1,13 @@
 "use client"
 
-import { AlternateEmail, ChatBubble, Favorite, People, PersonAdd } from "@mui/icons-material"
+import {
+  AlternateEmail,
+  ChatBubble,
+  DeleteOutlined,
+  Favorite,
+  People,
+  PersonAdd,
+} from "@mui/icons-material"
 import { Badge, Box, useTheme } from "@mui/material"
 
 import { notificationTypeKind, notificationTypeLabel } from "@/lib/notifications"
@@ -42,6 +49,9 @@ const NotificationActorAvatar = ({
   } else if (kind === "friend") {
     Icon = People
     bgcolor = theme.palette.success.main
+  } else if (kind === "moderation") {
+    Icon = DeleteOutlined
+    bgcolor = theme.palette.warning.main
   }
 
   return (

@@ -2,6 +2,7 @@
 
 import { type ReactNode, useCallback, useEffect, useState } from "react"
 import {
+  AdminPanelSettingsOutlined,
   Close,
   DarkMode,
   EventOutlined,
@@ -97,6 +98,7 @@ const AppShell = ({ children, narrow = false, fill = false }: AppShellProps) => 
   const alt = theme.palette.background.alt
   const isDark = theme.palette.mode === "dark"
   const fullName = user ? `${user.firstName} ${user.lastName}` : "Profile"
+  const isAdmin = user?.role === "admin"
   const notificationsActive = pathname === "/notifications" || pathname.startsWith("/notifications/")
 
   const closeMobile = () => setMobileOpen(false)
@@ -276,6 +278,19 @@ const AppShell = ({ children, narrow = false, fill = false }: AppShellProps) => 
 
   const renderSecondaryActions = () => (
     <List sx={{ px: 1, py: 0.5 }}>
+      {isAdmin ? (
+        <ListItemButton
+          data-tour="nav-admin"
+          selected={pathname === "/admin" || pathname.startsWith("/admin/")}
+          onClick={() => navigate("/admin")}
+          sx={navListItemSx}
+        >
+          <ListItemIcon sx={{ minWidth: 40 }}>
+            <AdminPanelSettingsOutlined />
+          </ListItemIcon>
+          <ListItemText primary="Admin" />
+        </ListItemButton>
+      ) : null}
       <ListItemButton
         data-tour="nav-settings"
         selected={pathname === "/settings" || pathname.startsWith("/settings/")}
