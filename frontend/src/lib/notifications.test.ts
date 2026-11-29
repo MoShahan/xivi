@@ -18,6 +18,7 @@ describe("notificationTypeKind", () => {
 
   it("maps admin moderation removals", () => {
     expect(notificationTypeKind("admin_post_delete")).toBe("moderation")
+    expect(notificationTypeKind("admin_comment_hide")).toBe("moderation")
   })
 })
 
@@ -29,5 +30,6 @@ describe("notificationTypeLabel", () => {
     expect(notificationTypeLabel("friend_request")).toBe("Friend request")
     expect(notificationTypeLabel("friend_accept")).toBe("Friend")
     expect(notificationTypeLabel("admin_post_delete")).toBe("Moderation")
+    expect(notificationTypeLabel("admin_comment_hide")).toBe("Moderation")
   })
 })

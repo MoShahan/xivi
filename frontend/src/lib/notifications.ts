@@ -23,6 +23,7 @@ export function notificationTypeKind(type: NotificationType): NotificationTypeKi
     case "friend_accept":
       return "friend"
     case "admin_post_delete":
+    case "admin_comment_hide":
       return "moderation"
   }
 }
@@ -43,6 +44,7 @@ export function notificationTypeLabel(type: NotificationType): string {
     case "friend_accept":
       return "Friend"
     case "admin_post_delete":
+    case "admin_comment_hide":
       return "Moderation"
   }
 }
@@ -66,6 +68,8 @@ export function notificationCopy(n: AppNotification): string {
       return `${name} accepted your friend request`
     case "admin_post_delete":
       return "An admin removed your post"
+    case "admin_comment_hide":
+      return "An admin removed your comment"
     default:
       return `${name} interacted with you`
   }
@@ -73,7 +77,7 @@ export function notificationCopy(n: AppNotification): string {
 
 export function notificationHref(n: AppNotification): string | null {
   if (n.type === "friend_request") return "/friend-requests"
-  if (n.type === "admin_post_delete") return null
+  if (n.type === "admin_post_delete" || n.type === "admin_comment_hide") return null
   if (n.postId) return `/post/${n.postId}`
   if (n.actor?._id) return `/profile/${n.actor._id}`
   return null

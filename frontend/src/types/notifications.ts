@@ -7,6 +7,7 @@ export type NotificationType =
   | "friend_request"
   | "friend_accept"
   | "admin_post_delete"
+  | "admin_comment_hide"
 
 export type NotificationActor = {
   _id: string
