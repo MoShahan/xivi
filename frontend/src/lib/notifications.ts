@@ -1,6 +1,12 @@
 import type { AppNotification, NotificationType } from "@/types/notifications"
 
-export type NotificationTypeKind = "like" | "comment" | "mention" | "friend_request" | "friend"
+export type NotificationTypeKind =
+  | "like"
+  | "comment"
+  | "mention"
+  | "friend_request"
+  | "friend"
+  | "moderation"
 
 export function notificationTypeKind(type: NotificationType): NotificationTypeKind {
   switch (type) {
@@ -16,6 +22,8 @@ export function notificationTypeKind(type: NotificationType): NotificationTypeKi
     case "friend":
     case "friend_accept":
       return "friend"
+    case "admin_post_delete":
+      return "moderation"
   }
 }
 
@@ -34,6 +42,8 @@ export function notificationTypeLabel(type: NotificationType): string {
     case "friend":
     case "friend_accept":
       return "Friend"
+    case "admin_post_delete":
+      return "Moderation"
   }
 }
 
@@ -54,6 +64,8 @@ export function notificationCopy(n: AppNotification): string {
       return `${name} sent you a friend request`
     case "friend_accept":
       return `${name} accepted your friend request`
+    case "admin_post_delete":
+      return "An admin removed your post"
     default:
       return `${name} interacted with you`
   }
@@ -61,6 +73,7 @@ export function notificationCopy(n: AppNotification): string {
 
 export function notificationHref(n: AppNotification): string | null {
   if (n.type === "friend_request") return "/friend-requests"
+  if (n.type === "admin_post_delete") return null
   if (n.postId) return `/post/${n.postId}`
   if (n.actor?._id) return `/profile/${n.actor._id}`
   return null
