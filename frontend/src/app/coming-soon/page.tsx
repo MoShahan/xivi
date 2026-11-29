@@ -3,7 +3,6 @@
 import {
   AdminPanelSettingsOutlined,
   AlternateEmail,
-  Block,
   CampaignOutlined,
   ChatBubbleOutlineOutlined,
   EventOutlined,
@@ -168,11 +167,6 @@ const ITEMS: RoadmapItem[] = [
     title: "Moderator role",
     summary: "A role between regular member and full admin, for helping keep the community healthy.",
     icon: <GavelOutlined />,
-  },
-  {
-    title: "Report",
-    summary: "Report a person so moderators can review harassment, spam, or other problems.",
-    icon: <Block />,
   },
   {
     title: "Comment replies",
