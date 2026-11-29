@@ -1,6 +1,8 @@
 import express from "express"
 
-import { getAdminSummary, listAdminPosts, listAdminUsers } from "../controllers/admin.js"
+import { listAdminPosts } from "../controllers/adminPosts.js"
+import { getAdminSummary } from "../controllers/adminSummary.js"
+import { listAdminUsers } from "../controllers/adminUsers.js"
 import { requireAdmin, verifyAccessToken } from "../middleware/auth.js"
 import { authReadLimiter } from "../middleware/rateLimit.js"
 
