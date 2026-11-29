@@ -11,8 +11,90 @@ export type AdminSummary = {
   usersAdmin: number
   postsTotal: number
   commentsTotal: number
+  reportsOpen: number
+  postsHidden: number
   activity: AdminSummaryActivityDay[]
   generatedAt: string
+}
+
+export type AdminReportStatus = "open" | "dismissed" | "actioned"
+export type AdminReportTargetType = "post" | "comment" | "user"
+export type AdminReportResolutionAction =
+  | "dismiss"
+  | "hide_post"
+  | "hide_comment"
+  | "deactivate_user"
+
+export type AdminReportUserSnap = {
+  _id: string
+  firstName: string
+  lastName: string
+  picturePath: string
+  avatarColor?: string
+  email?: string
+  role?: string
+  isActive?: boolean
+}
+
+export type AdminReportRow = {
+  _id: string
+  targetType: AdminReportTargetType
+  targetPostId: string | null
+  targetCommentId: string | null
+  targetUserId: string | null
+  reason: string
+  customReason: string
+  previewText: string
+  previewImageUrl: string
+  status: AdminReportStatus
+  moderatorNote: string
+  resolutionAction: AdminReportResolutionAction | null
+  resolvedAt?: string | null
+  createdAt?: string
+  reporter?: AdminReportUserSnap | null
+  targetUser?: AdminReportUserSnap | null
+  openCountOnTarget?: number
+  liveTarget?: {
+    exists: boolean
+    isHiddenByAdmin?: boolean
+    postHidden?: boolean
+    isActive?: boolean
+    description?: string
+    text?: string
+    url?: string
+    postId?: string
+  } | null
+  resolvedByUser?: AdminReportUserSnap | null
+}
+
+export type AdminReportsResponse = {
+  reports: AdminReportRow[]
+  page: number
+  hasMore: boolean
+}
+
+export type AdminTakenDownPost = {
+  _id: string
+  userId: string
+  description: string
+  url: string
+  hideReason: string
+  hiddenAt: string | null
+  createdAt?: string
+  user: AdminReportUserSnap | null
+}
+
+export type AdminTakenDownComment = {
+  _id: string
+  postId: string
+  userId: string
+  text: string
+  hideReason: string
+  hiddenAt: string | null
+  createdAt?: string
+  postHidden: boolean
+  postDescription: string
+  user: AdminReportUserSnap | null
 }
 
 export type AdminUserRow = {
