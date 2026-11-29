@@ -86,6 +86,7 @@ There is **no** separate `comments` collection.
 | ---------------------------- | ------------------------------------------- |
 | Unique email                 | `{ email: 1 }` unique (from `unique: true`) |
 | Following (followers lookup) | `{ following: 1 }`                          |
+| CreatedAt (admin lists)      | `{ createdAt: -1 }`                         |
 
 ---
 
@@ -249,7 +250,7 @@ There is **no** separate `comments` collection.
 | `createdAt` | Date            | auto     |         |                                  |
 | `updatedAt` | Date            | auto     |         |                                  |
 
-**Type enum:** `post_like`, `comment`, `comment_like`, `mention`, `friend`, `friend_request`, `friend_accept`
+**Type enum:** `post_like`, `comment`, `comment_like`, `mention`, `friend`, `friend_request`, `friend_accept`, `admin_post_delete`
 
 ### Indexes
 

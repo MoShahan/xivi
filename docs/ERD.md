@@ -123,7 +123,7 @@ erDiagram
     ObjectId _id PK
     ObjectId recipient FK
     ObjectId actor FK
-    string type "post_like|comment|comment_like|friend|friend_request|friend_accept"
+    string type "post_like|comment|comment_like|friend|friend_request|friend_accept|admin_post_delete"
     ObjectId postId FK "nullable"
     string commentId "nullable"
     boolean read

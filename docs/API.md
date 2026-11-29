@@ -77,6 +77,9 @@ Authorization: Bearer <accessToken>
 | `PATCH`  | `/conversations/:id/read`                      | Mark thread read for the caller; socket `read`                                                                                                                                                  |
 | `GET`    | `/settings/features`                           | Site feature flags (auth; defaults all `true`)                                                                                                                                                  |
 | `PATCH`  | `/settings/features`                           | Admin: merge partial `{ features: { postsCreate: false, … } }`                                                                                                                                  |
+| `GET`    | `/admin/summary`                               | Admin: dashboard totals + 14-day activity (`usersTotal`, `usersActive`, `usersDeactivated`, `usersAdmin`, `postsTotal`, `commentsTotal`, `activity[]`, `generatedAt`)                            |
+| `GET`    | `/admin/users`                                 | Admin: user list (`?q=&status=all\|active\|deactivated\|admin&sort=createdAt\|name&order=asc\|desc&page=&limit=` → `{ users, page, hasMore, sort, order }`; includes `email`)                     |
+| `GET`    | `/admin/posts`                                 | Admin: post list (`?q=&sort=createdAt\|likes\|comments&order=asc\|desc&page=&limit=` → `{ posts, page, hasMore, sort, order }` with author card, `likeCount`, `commentCount`)                    |
 
 ### Feature flags
 

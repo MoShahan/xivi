@@ -69,7 +69,7 @@ Full feature list for the current app, plus planned items for a later release.
 
 ## Notifications
 
-- In-app notifications for likes, comments, mentions, friend requests / accepts
+- In-app notifications for likes, comments, mentions, friend requests / accepts, and admin post removals
 - Slim top-bar bell with unread badge
 - `/notifications` page with mark-read / mark-all-read
 
@@ -113,7 +113,14 @@ Full feature list for the current app, plus planned items for a later release.
 
 - Admins are normal users with `role: admin`
 - Promotion from **`ADMIN_EMAILS`** in local `backend/.env` on password login only (not committed; not on register/OAuth signup)
+- In-app admin section at `/admin` (own sidebar; Admin link in the main rail for admins only)
+  - **Dashboard** - totals, active vs deactivated pie chart, 14-day signup/post activity
+  - **Users** - search/filter/sort (name or created date, asc/desc), open profile, deactivate / reactivate
+  - **Posts** - search/sort (date, likes, comments), open post, delete
+  - **Reports** - placeholder until reporting ships (no report API yet)
+- Frontend `/admin` layout redirects non-admins to `/home`; all `/admin/*` APIs require `requireAdmin`
 - Admins can delete **any** post or comment
+- When an admin deletes another user’s post, that user gets an in-app `admin_post_delete` notification
 - Admins can deactivate / reactivate users (not self / not other admins)
 - Deactivated users cannot authenticate
 - Profile shows an **Admin** badge for admin accounts
@@ -155,7 +162,7 @@ These are **not** in the current release. Planned for a later update:
 - Private friend graphs - option to hide friends / followers / following **lists** from other users (counts may still show)
 - Separate admin SPA / dedicated admin host
 - Moderator role (between regular user and full admin)
-- Report user
+- Report user / post / comment (wire into `/admin/reports`)
 - Comment replies (one-level indent; see below) - @mentions already ship in posts and comments
 - Hashtags on posts (see below)
 - Multiple images per post, image compression, and soft-delete posts
