@@ -12,12 +12,14 @@ import {
   Facebook,
   FavoriteBorderOutlined,
   FavoriteOutlined,
+  FlagOutlined,
   ImageOutlined,
   LinkedIn,
   MoreVert,
   OpenInFull,
   SendRounded,
   ShareOutlined,
+  VisibilityOffOutlined,
   WhatsApp,
   X,
 } from "@mui/icons-material"
@@ -71,6 +73,7 @@ import FlexBetween from "./FlexBetween"
 import Friend from "./Friend"
 import LikersDialog from "./LikersDialog"
 import PostImageLightbox from "./PostImageLightbox"
+import ReportDialog from "./ReportDialog"
 import { unstyledButtonSx } from "./sharedSx"
 import UserImage from "./UserImage"
 import WidgetWrapper from "./WidgetWrapper"
@@ -111,7 +114,9 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
   const showDeletePost = (isOwnPost && canPostsDelete) || isAdmin
   const canModeratePost = showEditPost || showDeletePost
   const canBlockAuthor = Boolean(user?._id && !isOwnPost)
-  const showPostMenu = canModeratePost || canBlockAuthor
+  const canReportPost = Boolean(user?._id && !isOwnPost)
+  const showPostMenu = canModeratePost || canBlockAuthor || canReportPost
+  const adminHidePost = isAdmin && !isOwnPost
   const isSaved = Boolean(user?.savedPosts?.some(id => String(id) === String(post._id)))
 
   const theme = useTheme()
@@ -149,6 +154,11 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
   const [imageFailed, setImageFailed] = useState(false)
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const [blockTarget, setBlockTarget] = useState<{ id: string; name: string } | null>(null)
+  const [reportTarget, setReportTarget] = useState<
+    | { type: "post" }
+    | { type: "comment"; commentId: string; label: string }
+    | null
+  >(null)
   const editDescriptionInputRef = useRef<HTMLInputElement>(null)
   const commentInputRef = useRef<HTMLInputElement>(null)
   const editCommentInputRef = useRef<HTMLInputElement>(null)
@@ -288,10 +298,14 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
   const handleDelete = async () => {
     try {
       setIsDeleting(true)
-      await api.delete(`/posts/${post._id}`)
+      const { data } = await api.delete<{ message?: string; hidden?: boolean }>(`/posts/${post._id}`)
       dispatch(removePost({ postId: post._id }))
       setConfirmDeleteOpen(false)
-      success("Post deleted")
+      if (data?.hidden || adminHidePost) {
+        success("Post hidden - restore it from Admin → Taken down")
+      } else {
+        success("Post deleted")
+      }
       onDeleted?.()
     } catch (err: unknown) {
       toastError(getErrorMessage(err, "Failed to delete post"))
@@ -424,15 +438,23 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
 
   const handleDeleteComment = async () => {
     if (!confirmDeleteCommentId) return
+    const targetComment = comments.find(c => c._id === confirmDeleteCommentId)
+    const adminHideComment = Boolean(
+      isAdmin && targetComment && !sameUserId(user?._id, targetComment.userId)
+    )
     try {
       setIsDeletingComment(true)
-      const { data } = await api.delete<{ message: string; updatedPost: Post }>(
+      const { data } = await api.delete<{ message: string; updatedPost: Post; hidden?: boolean }>(
         `/posts/${post._id}/comments/${confirmDeleteCommentId}`
       )
       dispatch(setPost({ post: data.updatedPost }))
       setConfirmDeleteCommentId(null)
       if (editingCommentId === confirmDeleteCommentId) cancelEditComment()
-      success("Comment deleted")
+      if (data?.hidden || adminHideComment) {
+        success("Comment hidden - restore it from Admin → Taken down")
+      } else {
+        success("Comment deleted")
+      }
     } catch (err: unknown) {
       toastError(getErrorMessage(err, "Failed to delete comment"))
     } finally {
@@ -478,6 +500,19 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
                     <ListItemText>Edit post</ListItemText>
                   </MenuItem>
                 ) : null}
+                {canReportPost ? (
+                  <MenuItem
+                    onClick={() => {
+                      setMenuAnchor(null)
+                      setReportTarget({ type: "post" })
+                    }}
+                  >
+                    <ListItemIcon>
+                      <FlagOutlined fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText>Report post</ListItemText>
+                  </MenuItem>
+                ) : null}
                 {canBlockAuthor ? (
                   <MenuItem
                     onClick={() => {
@@ -499,10 +534,14 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
                     }}
                   >
                     <ListItemIcon>
-                      <DeleteOutlined fontSize="small" color="error" />
+                      {adminHidePost ? (
+                        <VisibilityOffOutlined fontSize="small" color="error" />
+                      ) : (
+                        <DeleteOutlined fontSize="small" color="error" />
+                      )}
                     </ListItemIcon>
                     <ListItemText slotProps={{ primary: { sx: { color: "error.main" } } }}>
-                      {isOwnPost ? "Delete post" : "Delete post (admin)"}
+                      {isOwnPost ? "Delete post" : "Hide post (admin)"}
                     </ListItemText>
                   </MenuItem>
                 ) : null}
@@ -859,7 +898,8 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
                 const isOwnComment = Boolean(comment._id && sameUserId(user?._id, comment.userId))
                 const canModerateComment = (isOwnComment && (canCommentsEdit || canCommentsDelete)) || isAdmin
                 const canBlockCommenter = Boolean(user?._id && comment.userId && !isOwnComment)
-                const showCommentMenu = canModerateComment || canBlockCommenter
+                const canReportComment = Boolean(user?._id && comment.userId && !isOwnComment)
+                const showCommentMenu = canModerateComment || canBlockCommenter || canReportComment
                 const isEditing = Boolean(comment._id && editingCommentId === comment._id)
                 return (
                   <Box
@@ -1196,6 +1236,8 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
               const showCommentBlock = Boolean(
                 user?._id && menuTarget?.userId && !sameUserId(user?._id, menuTarget.userId)
               )
+              const showCommentReport = showCommentBlock
+              const adminHideComment = Boolean(isAdmin && menuTarget && !menuIsOwn)
               return (
                 <>
                   {showCommentEdit ? (
@@ -1214,6 +1256,23 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
                         <EditOutlined fontSize="small" />
                       </ListItemIcon>
                       <ListItemText>Edit</ListItemText>
+                    </MenuItem>
+                  ) : null}
+                  {showCommentReport && menuTarget?._id ? (
+                    <MenuItem
+                      onClick={() => {
+                        setCommentMenu(null)
+                        setReportTarget({
+                          type: "comment",
+                          commentId: String(menuTarget._id),
+                          label: menuCommentName,
+                        })
+                      }}
+                    >
+                      <ListItemIcon>
+                        <FlagOutlined fontSize="small" />
+                      </ListItemIcon>
+                      <ListItemText>Report comment</ListItemText>
                     </MenuItem>
                   ) : null}
                   {showCommentBlock && menuTarget?.userId ? (
@@ -1238,10 +1297,14 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
                       }}
                     >
                       <ListItemIcon>
-                        <DeleteOutlined fontSize="small" color="error" />
+                        {adminHideComment ? (
+                          <VisibilityOffOutlined fontSize="small" color="error" />
+                        ) : (
+                          <DeleteOutlined fontSize="small" color="error" />
+                        )}
                       </ListItemIcon>
                       <ListItemText slotProps={{ primary: { sx: { color: "error.main" } } }}>
-                        {menuIsOwn ? "Delete" : "Delete (admin)"}
+                        {menuIsOwn ? "Delete" : "Hide (admin)"}
                       </ListItemText>
                     </MenuItem>
                   ) : null}
@@ -1570,16 +1633,20 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
       </Dialog>
 
       <Dialog open={confirmDeleteOpen} onClose={() => !isDeleting && setConfirmDeleteOpen(false)}>
-        <DialogTitle>Delete post?</DialogTitle>
+        <DialogTitle>{adminHidePost ? "Hide post?" : "Delete post?"}</DialogTitle>
         <DialogContent>
-          <DialogContentText>This cannot be undone. The post will be removed from the feed.</DialogContentText>
+          <DialogContentText>
+            {adminHidePost
+              ? "The post will be hidden from the feed. You can restore it later from Admin → Taken down."
+              : "This cannot be undone. The post will be removed from the feed."}
+          </DialogContentText>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmDeleteOpen(false)} disabled={isDeleting}>
             Cancel
           </Button>
           <Button onClick={handleDelete} color="error" disabled={isDeleting} autoFocus>
-            {isDeleting ? "Deleting…" : "Delete"}
+            {isDeleting ? (adminHidePost ? "Hiding…" : "Deleting…") : adminHidePost ? "Hide" : "Delete"}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1588,18 +1655,30 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
         open={Boolean(confirmDeleteCommentId)}
         onClose={() => !isDeletingComment && setConfirmDeleteCommentId(null)}
       >
-        <DialogTitle>Delete comment?</DialogTitle>
-        <DialogContent>
-          <DialogContentText>This cannot be undone.</DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmDeleteCommentId(null)} disabled={isDeletingComment}>
-            Cancel
-          </Button>
-          <Button onClick={handleDeleteComment} color="error" disabled={isDeletingComment} autoFocus>
-            {isDeletingComment ? "Deleting…" : "Delete"}
-          </Button>
-        </DialogActions>
+        {(() => {
+          const target = comments.find(c => c._id === confirmDeleteCommentId)
+          const adminHide = Boolean(isAdmin && target && !sameUserId(user?._id, target.userId))
+          return (
+            <>
+              <DialogTitle>{adminHide ? "Hide comment?" : "Delete comment?"}</DialogTitle>
+              <DialogContent>
+                <DialogContentText>
+                  {adminHide
+                    ? "The comment will be hidden. You can restore it later from Admin → Taken down."
+                    : "This cannot be undone."}
+                </DialogContentText>
+              </DialogContent>
+              <DialogActions>
+                <Button onClick={() => setConfirmDeleteCommentId(null)} disabled={isDeletingComment}>
+                  Cancel
+                </Button>
+                <Button onClick={handleDeleteComment} color="error" disabled={isDeletingComment} autoFocus>
+                  {isDeletingComment ? (adminHide ? "Hiding…" : "Deleting…") : adminHide ? "Hide" : "Delete"}
+                </Button>
+              </DialogActions>
+            </>
+          )
+        })()}
       </Dialog>
 
       <LikersDialog
@@ -1639,6 +1718,17 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
               router.push("/home")
             }
           }}
+        />
+      ) : null}
+
+      {reportTarget ? (
+        <ReportDialog
+          open
+          onClose={() => setReportTarget(null)}
+          targetType={reportTarget.type}
+          postId={String(post._id)}
+          commentId={reportTarget.type === "comment" ? reportTarget.commentId : undefined}
+          subjectLabel={reportTarget.type === "comment" ? reportTarget.label : "this post"}
         />
       ) : null}
     </WidgetWrapper>

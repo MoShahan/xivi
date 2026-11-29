@@ -5,6 +5,7 @@ import {
   Block,
   CalendarMonthOutlined,
   Facebook,
+  FlagOutlined,
   HowToReg,
   Instagram,
   LinkedIn,
@@ -53,6 +54,7 @@ import EmptyState from "./EmptyState"
 import FlexBetween from "./FlexBetween"
 import PeopleListModal from "./PeopleListModal"
 import RelationshipActions from "./RelationshipActions"
+import ReportDialog from "./ReportDialog"
 import { unstyledButtonSx } from "./sharedSx"
 import { ProfileWidgetSkeleton } from "./skeletons"
 import UserImage from "./UserImage"
@@ -99,6 +101,7 @@ const UserWidget = ({ userId, url, isOwnProfile: isOwnProfileProp, onUserLoaded 
   const [modBusy, setModBusy] = useState(false)
   const [peopleModalTab, setPeopleModalTab] = useState<PeopleListTab | null>(null)
   const [blockOpen, setBlockOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
   const [blockedListOpen, setBlockedListOpen] = useState(false)
   const [unblockOpen, setUnblockOpen] = useState(false)
   const [unblockBusy, setUnblockBusy] = useState(false)
@@ -366,6 +369,20 @@ const UserWidget = ({ userId, url, isOwnProfile: isOwnProfileProp, onUserLoaded 
             ) : (
               <>
                 <RelationshipActions userId={userId} onCover onChanged={refreshProfile} />
+                {user.role !== "admin" ? (
+                  <Tooltip title="Report">
+                    <span>
+                      <IconButton
+                        size="small"
+                        onClick={() => setReportOpen(true)}
+                        aria-label="Report"
+                        sx={{ ...coverIconSx, color: "error.main" }}
+                      >
+                        <FlagOutlined sx={{ fontSize: "1.1rem" }} />
+                      </IconButton>
+                    </span>
+                  </Tooltip>
+                ) : null}
                 {showAdminStatusAction ? (
                   <>
                     <Tooltip title="Block">
@@ -701,6 +718,13 @@ const UserWidget = ({ userId, url, isOwnProfile: isOwnProfileProp, onUserLoaded 
             userId={userId}
             userName={`${user.firstName} ${user.lastName}`.trim()}
             onBlocked={() => loadProfile()}
+          />
+          <ReportDialog
+            open={reportOpen}
+            onClose={() => setReportOpen(false)}
+            targetType="user"
+            userId={userId}
+            subjectLabel={`${user.firstName} ${user.lastName}`.trim()}
           />
           <Dialog
             open={unblockOpen}
