@@ -65,14 +65,16 @@ describe("admin moderation API", () => {
     delete process.env.ADMIN_EMAILS
   })
 
-  it("allows admin to delete another user's comment and post", async () => {
+  it("allows admin to soft-hide another user's comment and post", async () => {
     const delComment = await request(getApp())
       .delete(`/posts/${postId}/comments/${commentId}`)
       .set(authHeader(adminToken))
     assert.equal(delComment.status, 200, JSON.stringify(delComment.body))
+    assert.equal(delComment.body.hidden, true)
 
     const delPost = await request(getApp()).delete(`/posts/${postId}`).set(authHeader(adminToken))
     assert.equal(delPost.status, 200)
+    assert.equal(delPost.body.hidden, true)
 
     // createNotification is fire-and-forget; give it a brief tick.
     await new Promise(r => setTimeout(r, 50))
@@ -82,6 +84,12 @@ describe("admin moderation API", () => {
     }).lean()
     assert.ok(notes.length >= 1)
     assert.equal(notes[0].postId, null)
+
+    const commentNotes = await Notification.find({
+      recipient: userId,
+      type: "admin_comment_hide",
+    }).lean()
+    assert.ok(commentNotes.length >= 1)
   })
 
   it("forbids non-admin from deactivating users", async () => {
