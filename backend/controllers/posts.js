@@ -513,9 +513,23 @@ export const deletePost = async (req, res, next) => {
       await assertFeatureEnabled(req, "postsDelete")
     }
 
+    const authorId = String(post.userId)
+
     await Post.findByIdAndDelete(postId)
     // Drop deleted post from everyone's bookmarks.
     await User.updateMany({ savedPosts: postId }, { $pull: { savedPosts: postId } })
+
+    // Notify the author when an admin removes someone else's post (no post link - content is gone).
+    if (isAdmin && !isOwner) {
+      void createNotification({
+        recipientId: authorId,
+        actorId: userId,
+        type: "admin_post_delete",
+        postId: null,
+        skipBlockCheck: true,
+      })
+    }
+
     res.status(200).json({ message: "Post deleted", postId })
   } catch (e) {
     next(e)

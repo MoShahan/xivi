@@ -6,13 +6,20 @@ import { isBlockedEitherWay } from "./blocks.js"
  * Create a notification unless actor === recipient.
  * Like / friend_request notifications are deduped (D3) so toggle spam does not flood the inbox.
  * Failures are logged, never thrown to callers.
- * @param {{ recipientId: string, actorId: string, type: string, postId?: string|null, commentId?: string|null }} opts
+ * @param {{ recipientId: string, actorId: string, type: string, postId?: string|null, commentId?: string|null, skipBlockCheck?: boolean }} opts
  */
-export async function createNotification({ recipientId, actorId, type, postId = null, commentId = null }) {
+export async function createNotification({
+  recipientId,
+  actorId,
+  type,
+  postId = null,
+  commentId = null,
+  skipBlockCheck = false,
+}) {
   try {
     if (!recipientId || !actorId || !type) return
     if (String(recipientId) === String(actorId)) return
-    if (await isBlockedEitherWay(recipientId, actorId)) return
+    if (!skipBlockCheck && (await isBlockedEitherWay(recipientId, actorId))) return
 
     const doc = {
       recipient: recipientId,

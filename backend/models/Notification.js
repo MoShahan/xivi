@@ -10,6 +10,7 @@ const NOTIFICATION_TYPES = [
   "friend",
   "friend_request",
   "friend_accept",
+  "admin_post_delete",
 ]
 
 const NotificationSchema = new Schema(
