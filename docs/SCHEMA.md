@@ -14,6 +14,7 @@ Database name comes from the path in `MONGODB_URI` (local/Atlas). Collection nam
 | ---------------- | ------------------ | --------------------------------------------------- |
 | `users`          | `User.js`          | Accounts, profile, friends, following, saved posts  |
 | `posts`          | `Post.js`          | Feed posts; **comments embedded**                   |
+| `reports`        | `Report.js`        | Member reports of posts, comments, or users         |
 | `friendrequests` | `FriendRequest.js` | Friend request lifecycle                            |
 | `blocks`         | `Block.js`         | One-way block rows (mutual hide is enforced in API) |
 | `conversations`  | `Conversation.js`  | 1:1 DM threads                                      |
@@ -103,10 +104,14 @@ There is **no** separate `comments` collection.
 | `url`         | String                 |          | `""`    | ImageKit image URL (optional)                    |
 | `likes`       | Map\<String, Boolean\> |          |         | Keys = liker user ids                            |
 | `comments`    | Comment[]              |          | `[]`    | Embedded subdocuments                            |
-| `mentions`    | Mention[]              |          | `[]`    | `@First Last` targets in `description`           |
-| `createdAt`   | Date                   | auto     |         |                                                  |
-| `updatedAt`   | Date                   | auto     |         | Touches on like / comment / save of the document |
-| `editedAt`    | Date                   |          | `null`  | Set when description or image is edited          |
+| `mentions`         | Mention[]              |          | `[]`    | `@First Last` targets in `description`           |
+| `isHiddenByAdmin`  | Boolean                |          | `false` | Soft-hide by admin (owner delete is hard)        |
+| `hiddenAt`         | Date                   |          | `null`  | When admin hid the post                          |
+| `hiddenBy`         | ObjectId → User        |          | `null`  | Admin who hid the post                           |
+| `hideReason`       | String                 |          | `""`    | Short reason / report reason                     |
+| `createdAt`        | Date                   | auto     |         |                                                  |
+| `updatedAt`        | Date                   | auto     |         | Touches on like / comment / save of the document |
+| `editedAt`         | Date                   |          | `null`  | Set when description or image is edited          |
 
 ### `mentions[]` / `comments[].mentions[]`
 
@@ -123,16 +128,48 @@ There is **no** separate `comments` collection.
 | `userId`    | String                 | yes      |         | Commenter User `_id`                |
 | `text`      | String                 | yes      |         | Trimmed                             |
 | `likes`     | Map\<String, Boolean\> |          | `{}`    | Keys = liker user ids               |
-| `mentions`  | Mention[]              |          | `[]`    | `@First Last` targets in `text`     |
-| `createdAt` | Date                   | auto     |         | No `updatedAt` on comments          |
-| `editedAt`  | Date                   |          | `null`  | Set when the comment text is edited |
+| `mentions`        | Mention[]              |          | `[]`    | `@First Last` targets in `text`     |
+| `isHiddenByAdmin` | Boolean                |          | `false` | Soft-hide by admin                  |
+| `hiddenAt`        | Date                   |          | `null`  |                                     |
+| `hiddenBy`        | ObjectId → User        |          | `null`  |                                     |
+| `hideReason`      | String                 |          | `""`    |                                     |
+| `createdAt`       | Date                   | auto     |         | No `updatedAt` on comments          |
+| `editedAt`        | Date                   |          | `null`  | Set when the comment text is edited |
 
 ### Indexes
 
-| Index          | Spec                          |
-| -------------- | ----------------------------- |
-| Author timeline | `{ userId: 1, createdAt: -1 }` |
-| Feed           | `{ createdAt: -1 }`           |
+| Index           | Spec                               |
+| --------------- | ---------------------------------- |
+| Author timeline | `{ userId: 1, createdAt: -1 }`     |
+| Feed            | `{ createdAt: -1 }`                |
+| Taken down      | `{ isHiddenByAdmin: 1, hiddenAt: -1 }` |
+
+---
+
+## `reports`
+
+**File:** `backend/models/Report.js`  
+**Timestamps:** `createdAt`, `updatedAt`
+
+| Field              | Type            | Required | Default  | Notes                                                                 |
+| ------------------ | --------------- | -------- | -------- | --------------------------------------------------------------------- |
+| `reporterId`       | ObjectId → User | yes      |          | From JWT                                                              |
+| `targetType`       | String          | yes      |          | `post` \| `comment` \| `user`                                         |
+| `targetKey`        | String          | yes      |          | Dedupe key `type:postId:commentId:userId`                             |
+| `targetPostId`     | ObjectId → Post |          | `null`   | Post / comment reports                                                |
+| `targetCommentId`  | String          |          | `null`   | Comment reports                                                       |
+| `targetUserId`     | ObjectId → User | yes      |          | Reported subject / content author                                     |
+| `reason`           | String          | yes      |          | Enum report reasons                                                   |
+| `customReason`     | String          |          | `""`     | Required when `reason` is `other` (max 200)                           |
+| `previewText`      | String          |          | `""`     | Snapshot for queue after hide                                         |
+| `previewImageUrl`  | String          |          | `""`     | Optional post image                                                   |
+| `status`           | String          |          | `open`   | `open` \| `dismissed` \| `actioned`                                   |
+| `resolvedBy`       | ObjectId → User |          | `null`   |                                                                       |
+| `resolvedAt`       | Date            |          | `null`   |                                                                       |
+| `moderatorNote`    | String          |          | `""`     | Max 500                                                               |
+| `resolutionAction` | String          |          | `null`   | `dismiss` \| `hide_post` \| `hide_comment` \| `deactivate_user`       |
+
+**Partial unique index:** one open report per `{ reporterId, targetKey }`.
 
 ---
 
@@ -250,7 +287,7 @@ There is **no** separate `comments` collection.
 | `createdAt` | Date            | auto     |         |                                  |
 | `updatedAt` | Date            | auto     |         |                                  |
 
-**Type enum:** `post_like`, `comment`, `comment_like`, `mention`, `friend`, `friend_request`, `friend_accept`, `admin_post_delete`
+**Type enum:** `post_like`, `comment`, `comment_like`, `mention`, `friend`, `friend_request`, `friend_accept`, `admin_post_delete`, `admin_comment_hide`
 
 ### Indexes
 

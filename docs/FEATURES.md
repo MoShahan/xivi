@@ -114,13 +114,15 @@ Full feature list for the current app, plus planned items for a later release.
 - Admins are normal users with `role: admin`
 - Promotion from **`ADMIN_EMAILS`** in local `backend/.env` on password login only (not committed; not on register/OAuth signup)
 - In-app admin section at `/admin` (own sidebar; Admin link in the main rail for admins only)
-  - **Dashboard** - totals, active vs deactivated pie chart, 14-day signup/post activity
+  - **Dashboard** - totals, open reports, hidden posts, active vs deactivated pie chart, 14-day signup/post activity
   - **Users** - search/filter/sort (name or created date, asc/desc), open profile, deactivate / reactivate
-  - **Posts** - search/sort (date, likes, comments), open post, delete
-  - **Reports** - placeholder until reporting ships (no report API yet)
+  - **Posts** - search/sort (date, likes, comments), open post, **hide** (soft; recoverable)
+  - **Reports** - inbox for post / comment / user reports; dismiss, hide content, or deactivate
+  - **Taken down** - admin-hidden posts & comments + deactivated users; restore / reactivate
 - Frontend `/admin` layout redirects non-admins to `/home`; all `/admin/*` APIs require `requireAdmin`
-- Admins can delete **any** post or comment
-- When an admin deletes another user’s post, that user gets an in-app `admin_post_delete` notification
+- Members can **report** posts, comments, and profiles (reason required; reported person is not notified)
+- Admin removal of someone else’s post/comment is a **soft-hide** (hidden from feeds; owner self-delete remains hard delete)
+- When an admin hides another user’s post, that user gets an in-app `admin_post_delete` notification; hidden comments notify with `admin_comment_hide`
 - Admins can deactivate / reactivate users (not self / not other admins)
 - Deactivated users cannot authenticate
 - Profile shows an **Admin** badge for admin accounts
@@ -162,10 +164,9 @@ These are **not** in the current release. Planned for a later update:
 - Private friend graphs - option to hide friends / followers / following **lists** from other users (counts may still show)
 - Separate admin SPA / dedicated admin host
 - Moderator role (between regular user and full admin)
-- Report user / post / comment (wire into `/admin/reports`)
 - Comment replies (one-level indent; see below) - @mentions already ship in posts and comments
 - Hashtags on posts (see below)
-- Multiple images per post, image compression, and soft-delete posts
+- Multiple images per post, image compression, and soft-delete for **owner** self-delete
 - Richer DMs (see below) - delivered ticks, images in chat, edit/delete, hide last seen, push alerts, group threads
 - Groups - create/join communities with their own feed (sidebar placeholder)
 - Events - time-bound hangouts, separate from Groups (sidebar placeholder)
