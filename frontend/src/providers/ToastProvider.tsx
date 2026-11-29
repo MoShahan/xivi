@@ -1,16 +1,23 @@
 "use client"
 
 import React, { createContext, useCallback, useContext, useMemo, useState } from "react"
-import { Alert, Snackbar } from "@mui/material"
+import { Alert, Button, Snackbar } from "@mui/material"
 
 export type ToastSeverity = "success" | "error" | "warning" | "info"
 
+export type ToastOptions = {
+  /** Auto-hide duration in ms (default 3500). */
+  duration?: number
+  actionLabel?: string
+  onAction?: () => void
+}
+
 type ToastApi = {
-  showToast: (message: string, severity?: ToastSeverity) => void
-  success: (message: string) => void
-  error: (message: string) => void
-  info: (message: string) => void
-  warning: (message: string) => void
+  showToast: (message: string, severity?: ToastSeverity, options?: ToastOptions) => void
+  success: (message: string, options?: ToastOptions) => void
+  error: (message: string, options?: ToastOptions) => void
+  info: (message: string, options?: ToastOptions) => void
+  warning: (message: string, options?: ToastOptions) => void
 }
 
 const ToastContext = createContext<ToastApi | null>(null)
@@ -29,30 +36,41 @@ const ToastProvider = ({ children }: { children: React.ReactNode }) => {
   const [open, setOpen] = useState(false)
   const [message, setMessage] = useState("")
   const [severity, setSeverity] = useState<ToastSeverity>("info")
+  const [duration, setDuration] = useState(AUTO_HIDE_MS)
+  const [actionLabel, setActionLabel] = useState<string | null>(null)
+  const [onAction, setOnAction] = useState<(() => void) | null>(null)
 
-  const showToast = useCallback((msg: string, sev: ToastSeverity = "info") => {
+  const showToast = useCallback((msg: string, sev: ToastSeverity = "info", options?: ToastOptions) => {
     setMessage(msg)
     setSeverity(sev)
+    setDuration(options?.duration ?? AUTO_HIDE_MS)
+    setActionLabel(options?.actionLabel ?? null)
+    setOnAction(() => options?.onAction ?? null)
     setOpen(true)
   }, [])
 
   const api = useMemo<ToastApi>(
     () => ({
       showToast,
-      success: msg => showToast(msg, "success"),
-      error: msg => showToast(msg, "error"),
-      info: msg => showToast(msg, "info"),
-      warning: msg => showToast(msg, "warning"),
+      success: (msg, options) => showToast(msg, "success", options),
+      error: (msg, options) => showToast(msg, "error", options),
+      info: (msg, options) => showToast(msg, "info", options),
+      warning: (msg, options) => showToast(msg, "warning", options),
     }),
     [showToast]
   )
+
+  const handleAction = () => {
+    onAction?.()
+    setOpen(false)
+  }
 
   return (
     <ToastContext.Provider value={api}>
       {children}
       <Snackbar
         open={open}
-        autoHideDuration={AUTO_HIDE_MS}
+        autoHideDuration={duration}
         onClose={(_, reason) => {
           if (reason === "clickaway") return
           setOpen(false)
@@ -63,10 +81,17 @@ const ToastProvider = ({ children }: { children: React.ReactNode }) => {
           severity={severity}
           variant="filled"
           onClose={() => setOpen(false)}
+          action={
+            actionLabel ? (
+              <Button color="inherit" size="small" onClick={handleAction} sx={{ fontWeight: 700 }}>
+                {actionLabel}
+              </Button>
+            ) : undefined
+          }
           sx={{
             // Hug content so the centered snackbar doesn’t stretch with a hollow middle.
             width: "auto",
-            maxWidth: "min(420px, calc(100vw - 2rem))",
+            maxWidth: "min(480px, calc(100vw - 2rem))",
             alignItems: "center",
             boxShadow: 3,
           }}
