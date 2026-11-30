@@ -130,7 +130,7 @@ If a check cannot run, say why. Never claim tests passed unless they were actual
 - Keep `.env.example` current without real credentials.
 - Document prerequisites, installation, development commands, test commands, and deployment notes.
 - Do not invent environment variable names without checking the code; align documentation with actual usage.
-- **Changelog (required going forward):** Keep root [`CHANGELOG.md`](./CHANGELOG.md) current. In the same change that ships any of the following, add a short human-readable bullet (under `[Unreleased]` or a dated `## YYYY-MM-DD` section):
+- **Changelog (required going forward):** Keep root [`CHANGELOG.md`](./CHANGELOG.md) current — that file is product history only (no agent/process notes). In the same change that ships any of the following, add a short human-readable bullet under `[Unreleased]` or a dated `## YYYY-MM-DD` section, using **Added** / **Changed** / **Fixed** / **Security** / **Removed** as appropriate:
   - A new user-visible feature or admin/moderation capability
   - A meaningful behavior change users or API consumers will notice
   - A security fix or auth/privacy hardening
