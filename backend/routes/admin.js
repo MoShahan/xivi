@@ -1,5 +1,6 @@
 import express from "express"
 
+import { listAdminMedia } from "../controllers/adminMedia.js"
 import { listAdminPosts } from "../controllers/adminPosts.js"
 import {
   getAdminReport,
@@ -25,6 +26,7 @@ router.use(verifyAccessToken, requireAdmin)
 router.get("/summary", authReadLimiter, getAdminSummary)
 router.get("/users", authReadLimiter, listAdminUsers)
 router.get("/posts", authReadLimiter, listAdminPosts)
+router.get("/media", authReadLimiter, listAdminMedia)
 
 router.get("/reports", authReadLimiter, listAdminReports)
 router.get("/reports/:id", authReadLimiter, requireObjectId("id"), getAdminReport)

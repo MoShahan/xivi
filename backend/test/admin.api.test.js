@@ -4,6 +4,7 @@ import { after, before, describe, it } from "node:test"
 import request from "supertest"
 
 import Notification from "../models/Notification.js"
+import Post from "../models/Post.js"
 
 import { authHeader, getApp, registerUser, startTestApp, stopTestApp, VALID_PASSWORD } from "./helpers.js"
 
@@ -122,8 +123,11 @@ describe("admin moderation API", () => {
   })
 
   it("forbids non-admin from admin panel endpoints", async () => {
-    for (const path of ["/admin/summary", "/admin/users", "/admin/posts"]) {
-      const res = await request(getApp()).get(path).set(authHeader(userToken))
+    for (const path of ["/admin/summary", "/admin/users", "/admin/posts", "/admin/media"]) {
+      const res = await request(getApp())
+        .get(path)
+        .query(path === "/admin/media" ? { kind: "image" } : {})
+        .set(authHeader(userToken))
       assert.equal(res.status, 403, path)
     }
   })
@@ -254,5 +258,59 @@ describe("admin moderation API", () => {
     for (let i = 1; i < res.body.posts.length; i++) {
       assert.ok(res.body.posts[i - 1].likeCount >= res.body.posts[i].likeCount)
     }
+  })
+
+  it("lists admin media images and stubs other kinds", async () => {
+    const seeded = await Post.create({
+      userId,
+      description: "Media gallery seed",
+      url: "https://ik.imagekit.io/xivi-test/posts/seed.jpg",
+      likes: {},
+      comments: [],
+    })
+
+    const missingKind = await request(getApp()).get("/admin/media").set(authHeader(adminToken))
+    assert.equal(missingKind.status, 400)
+
+    const unauth = await request(getApp()).get("/admin/media").query({ kind: "image" })
+    assert.equal(unauth.status, 401)
+
+    const images = await request(getApp())
+      .get("/admin/media")
+      .query({ kind: "image", status: "visible" })
+      .set(authHeader(adminToken))
+    assert.equal(images.status, 200, JSON.stringify(images.body))
+    assert.equal(images.body.kind, "image")
+    assert.equal(images.body.status, "visible")
+    assert.ok(Array.isArray(images.body.items))
+    const row = images.body.items.find(i => String(i._id) === String(seeded._id))
+    assert.ok(row)
+    assert.equal(row.mediaKind, "image")
+    assert.ok(row.url.includes("seed.jpg"))
+    assert.equal(row.isHiddenByAdmin, false)
+
+    const video = await request(getApp())
+      .get("/admin/media")
+      .query({ kind: "video" })
+      .set(authHeader(adminToken))
+    assert.equal(video.status, 200)
+    assert.deepEqual(video.body.items, [])
+    assert.equal(video.body.hasMore, false)
+
+    await request(getApp()).delete(`/posts/${seeded._id}`).set(authHeader(adminToken))
+
+    const hidden = await request(getApp())
+      .get("/admin/media")
+      .query({ kind: "image", status: "hidden" })
+      .set(authHeader(adminToken))
+    assert.equal(hidden.status, 200)
+    assert.ok(hidden.body.items.some(i => String(i._id) === String(seeded._id)))
+
+    const visibleAfterHide = await request(getApp())
+      .get("/admin/media")
+      .query({ kind: "image", status: "visible" })
+      .set(authHeader(adminToken))
+    assert.equal(visibleAfterHide.status, 200)
+    assert.ok(!visibleAfterHide.body.items.some(i => String(i._id) === String(seeded._id)))
   })
 })
