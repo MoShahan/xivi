@@ -71,8 +71,26 @@ There is **no** separate `comments` collection.
 | `instagram`      | String            |          | `""`        |                                                                                                            |
 | `viewedProfile`  | Number            |          | `0`         | Incremented on other-user profile views                                                                    |
 | `lastSeenAt`     | Date              |          | `null`      | Login and socket disconnect; chat presence only, not on discover cards                                     |
+| `privacy`        | Subdocument       |          | see below   | Per-user audiences for graph / presence / interactions                                                     |
 | `createdAt`      | Date              | auto     |             |                                                                                                            |
 | `updatedAt`      | Date              | auto     |             |                                                                                                            |
+
+### `privacy` subdocument
+
+Each field is a string enum: `everyone` | `followers` | `only_me` (default `everyone`).
+
+| Field             | Notes                                      |
+| ----------------- | ------------------------------------------ |
+| `friendsCount`    | Who can see friend count on profile        |
+| `friendsList`     | Who can open friends list                  |
+| `followersCount`  | Who can see follower count                 |
+| `followersList`   | Who can open followers list                |
+| `followingCount`  | Who can see following count                |
+| `followingList`   | Who can open following list                |
+| `lastSeen`        | Who can see online / lastSeenAt in DMs     |
+| `whoCanMessage`   | Who may start a **new** conversation       |
+| `whoCanComment`   | Who may comment on the owner's posts       |
+| `whoCanMention`   | Who may @mention the owner                 |
 
 ### `oauthProviders[]` subdocument
 

@@ -55,7 +55,7 @@ Full feature list for the current app, plus planned items for a later release.
 - Friend-request inbox in the left rail (badge) + `/friend-requests` (Incoming / Outgoing)
 - Friend-request activity also appears in the notifications bell
 - Separate **Follow** and **Friend** actions on profiles and Add people (icon-only in dense lists)
-- Profile header: clickable **friends / followers / following** counts → modal with tabs + infinite scroll (paginated APIs)
+- Profile header: clickable **friends / followers / following** counts → modal with tabs + infinite scroll (paginated APIs); privacy can hide counts (lock placeholder) or lists (**403**)
 - **Block user** (mutual hide): reason (harassment, bullying, hate speech, offensive, spam, impersonation, fake account, don’t want to see them, or other with custom text); unfriends and unfollows both ways; hides posts, comments, profiles, discover, likers, and notifications; blocked person sees a generic 404. Own profile **Blocked** count to review and unblock. Block from another profile, a post ⋮ menu, or a comment ⋮ menu.
 - **Find people** at `/people` (left rail / mobile drawer) with search + **infinite scroll**
 - Own profile (`/profile`) and other profiles (`/profile/[userId]`)
@@ -95,8 +95,15 @@ Full feature list for the current app, plus planned items for a later release.
 ## Settings
 
 - `/settings` in the left app shell for every signed-in user
-- Regular users see a **coming soon** empty state (personal settings not available yet)
-- Admins manage **Site settings / Features** (live toggles): create/edit/delete posts, images, emoji picker, comments, likes, share, notifications, profile edit/avatar, save, friend requests, follow, messaging
+- **Privacy** (all signed-in users): per-control audience `Everyone` / `People who follow me` / `No one` for:
+  - Friends / followers / following **counts** and **lists** (hidden counts show a lock placeholder on profiles)
+  - Last seen & online (DMs / presence)
+  - Who can message you (new conversations only; existing threads stay open)
+  - Who can comment on your posts
+  - Who can @mention you
+- Owner always sees their own graph, presence, and can comment on their own posts
+- `GET` / `PATCH` `/users/me/privacy`; enforced on profile DTOs, list endpoints, conversations, comments, mentions, and presence
+- Admins also manage **Site settings / Features** (live toggles): create/edit/delete posts, images, emoji picker, comments, likes, share, notifications, profile edit/avatar, save, friend requests, follow, messaging
 - Flags apply to **users only**; **admins always keep full capability**
 - FE hides related controls when a flag is off; API rejects restricted writes with 403
 - `GET /settings/features` (any auth user); `PATCH /settings/features` (admin only)
@@ -162,11 +169,10 @@ Full feature list for the current app, plus planned items for a later release.
 
 These are **not** in the current release. Planned for a later update:
 
-- Private friend graphs - option to hide friends / followers / following **lists** from other users (counts may still show)
 - Comment replies (one-level indent; see below) - @mentions already ship in posts and comments
 - Hashtags on posts (see below)
 - Multiple images per post, image compression, and soft-delete for **owner** self-delete
-- Richer DMs (see below) - delivered ticks, images in chat, edit/delete, hide last seen, push alerts, group threads
+- Richer DMs (see below) - delivered ticks, images in chat, edit/delete, push alerts, group threads
 - Groups - create/join communities with their own feed (sidebar placeholder)
 - Events - time-bound hangouts, separate from Groups (sidebar placeholder)
 - Marketplace - member buy/sell listings, not site ads (sidebar placeholder)
@@ -223,7 +229,6 @@ So: comment A → children B, C, D in one column. Reply to C still lands under D
 - **Delivered-to-device tick** - grey double tick when the other person’s client has the message, before they open the thread. Today: clock (sending), one tick (saved on the server), two ticks (they opened the chat).
 - **Images in DMs** - photos, GIFs, or files in a thread. Chat is text-only now.
 - **Edit / delete** - change or remove a sent message.
-- **Last-seen privacy** - hide Online / last seen from people in a chat.
 - **Push notifications** - a browser or phone alert when the tab is closed. Unread today is only the in-app Messages badge.
 - **Group chats** - one thread with several people. Separate from the **Groups** community tab.
 
