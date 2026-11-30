@@ -35,7 +35,8 @@ Provide evidence that a change works and identify what remains unverified.
    - Any targeted smoke test that can be performed safely (e.g. backend reaches Mongo via `MONGODB_URI`).
 7. Never use production credentials or production data in tests. Do not run destructive database operations against an unknown URI. Env names in this project: `MONGODB_URI`, `ACCESS_TOKEN_SECRET`, `PORT`, optional `MONGODB_USERNAME` / `MONGODB_PASSWORD`, frontend `NEXT_PUBLIC_API_URL`.
 8. Inspect the final diff for accidental changes, leaked secrets, generated files (e.g. `*.tsbuildinfo`), skipped tests, and unsafe error output.
-9. If deployment is requested, verify environment configuration, build/start commands, CORS, database connectivity, upload storage, health checks, and rollback plan before deploying. Do not deploy unless explicitly authorized. Do not switch auth from Bearer JWT to cookies unless the user asks.
+9. Before calling a feature/release ready, confirm root `CHANGELOG.md` covers the shipped user-visible or breaking changes (or note that the change was intentionally changelog-exempt, e.g. formatting-only).
+10. If deployment is requested, verify environment configuration, build/start commands, CORS, database connectivity, upload storage, health checks, and rollback plan before deploying. Do not deploy unless explicitly authorized. Do not switch auth from Bearer JWT to cookies unless the user asks.
 ## Release report
 
 Use this structure:

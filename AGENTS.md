@@ -29,9 +29,10 @@ Xivi is a full-stack social networking application being revived from an older l
 2. Summarize the intended change briefly and identify important assumptions.
 3. Implement the smallest complete vertical slice; avoid unrelated cleanup.
 4. Add or update tests for changed behavior.
-5. Run available checks from the **repo root** when possible: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run format:check` (or the matching `-w` scripts).
-6. Review the diff for security, regressions, unused code, and accidental scope creep.
-7. Report what changed, checks run, results, and anything not verified.
+5. Update **`CHANGELOG.md`** when the change is changelog-worthy (see Documentation and environment).
+6. Run available checks from the **repo root** when possible: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run format:check` (or the matching `-w` scripts).
+7. Review the diff for security, regressions, unused code, and accidental scope creep.
+8. Report what changed, checks run, results, and anything not verified.
 
 If a check cannot run, say why. Never claim tests passed unless they were actually executed and passed.
 
@@ -129,6 +130,13 @@ If a check cannot run, say why. Never claim tests passed unless they were actual
 - Keep `.env.example` current without real credentials.
 - Document prerequisites, installation, development commands, test commands, and deployment notes.
 - Do not invent environment variable names without checking the code; align documentation with actual usage.
+- **Changelog (required going forward):** Keep root [`CHANGELOG.md`](./CHANGELOG.md) current. In the same change that ships any of the following, add a short human-readable bullet (under `[Unreleased]` or a dated `## YYYY-MM-DD` section):
+  - A new user-visible feature or admin/moderation capability
+  - A meaningful behavior change users or API consumers will notice
+  - A security fix or auth/privacy hardening
+  - A breaking API, schema, or env-var change
+  - Removal or deprecation of a shipped feature
+  - Skip tiny refactors, typo-only docs edits, formatting-only commits, and internal-only cleanup that do not change product behavior. Prefer feature-level bullets over per-commit noise. Also update `docs/FEATURES.md` (and API / schema docs) when product behavior or endpoints change.
 
 ## Git and scope safety
 
@@ -147,4 +155,5 @@ A task is done only when:
 - Relevant lint/type-check/build checks are run or clearly marked as not run.
 - Security and authorization implications have been considered.
 - Documentation and environment examples are updated when needed.
+- `CHANGELOG.md` is updated when the change is changelog-worthy (feature, notable behavior change, security fix, breaking change, or removal).
 - The final response lists changed areas, validation results, and remaining risks.

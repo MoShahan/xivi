@@ -43,6 +43,7 @@ Deliver the smallest complete, tested vertical slice that fits Xivi's existing a
    - Review the diff for security issues, regressions, unused code, and unrelated edits.
 7. **Document and report**
    - Update README/API docs / `.env.example` when behavior or setup changes.
+   - Update root `CHANGELOG.md` for every shipped user-visible feature, notable behavior change, security fix, breaking API/schema/env change, or removal. Add a short bullet under `[Unreleased]` or today’s dated section; keep entries feature-level, not per-file noise. Sync `docs/FEATURES.md` (and API / schema docs) when product behavior changes.
    - Report files/features changed, commands run and their actual outcomes, and remaining limitations.
 
 ## Acceptance checklist
@@ -52,5 +53,6 @@ Deliver the smallest complete, tested vertical slice that fits Xivi's existing a
 - [ ] Inputs are validated on the server.
 - [ ] Loading, empty, error, and success states exist where relevant.
 - [ ] Regression and permission tests are added.
+- [ ] `CHANGELOG.md` updated when the feature/behavior change is user- or API-visible.
 - [ ] Relevant checks were run or explicitly marked as blocked.
 - [ ] No secrets or unrelated changes were introduced.
