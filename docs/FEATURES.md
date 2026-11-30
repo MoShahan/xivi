@@ -117,6 +117,7 @@ Full feature list for the current app, plus planned items for a later release.
   - **Dashboard** - totals, open reports, hidden posts/comments, user-status pie, 14-day signup/post/report activity, reports by status/target/reason, moderation snapshot bar
   - **Users** - search/filter/sort (name or created date, asc/desc), open profile, deactivate / reactivate
   - **Posts** - search/sort (date, likes, comments), open post, **hide** (soft; recoverable)
+  - **Media** - hub at `/admin/media` with Images gallery (post attachments); Video / GIF / Audio tabs stubbed until those uploads exist; hide/restore from preview
   - **Reports** - inbox for post / comment / user reports; dismiss, hide content, or deactivate
   - **Taken down** - admin-hidden posts & comments + deactivated users; restore / reactivate
 - Frontend `/admin` layout redirects non-admins to `/home`; all `/admin/*` APIs require `requireAdmin`
