@@ -7,6 +7,7 @@ import { createNotification } from "../lib/notifications.js"
 import { createdAtFilter, pageFromDocs, parseCursorPagination } from "../lib/pagination.js"
 import { COMMENTS_PER_POST_MAX, graphemeLength, POST_DESCRIPTION_MAX } from "../lib/postLimits.js"
 import { likesMapKeys, parseLikersPagination, resolveLikersPage, withAuthors } from "../lib/posts.js"
+import { audienceAllows, canViewAs, normalizePrivacy, privacyForbidden } from "../lib/privacy.js"
 import Post from "../models/Post.js"
 import User from "../models/User.js"
 
@@ -40,9 +41,36 @@ function notifyMentions({ recipientIds, actorId, postId, commentId = null }) {
 }
 
 async function presentPosts(req, posts, options = {}) {
-  return withAuthors(posts, {
+  const formatted = await withAuthors(posts, {
     hideUserIds: await hiddenUserIdsForRequest(req),
     includeHiddenComments: Boolean(options.includeHiddenComments),
+  })
+
+  const viewerId = req.user?.id
+  if (!viewerId || formatted.length === 0) {
+    return formatted.map(p => ({ ...p, canComment: true }))
+  }
+
+  const authorIds = [...new Set(formatted.map(p => String(p.userId)).filter(Boolean))]
+  const [me, authors] = await Promise.all([
+    User.findById(viewerId).select("following").lean(),
+    User.find({ _id: { $in: authorIds } })
+      .select("_id privacy")
+      .lean(),
+  ])
+  const followingSet = new Set((me?.following || []).map(id => String(id)))
+  const privacyByAuthor = Object.fromEntries(
+    authors.map(a => [String(a._id), normalizePrivacy(a.privacy)])
+  )
+
+  return formatted.map(post => {
+    const authorId = String(post.userId)
+    const privacy = privacyByAuthor[authorId] || normalizePrivacy(null)
+    const canComment = audienceAllows(privacy.whoCanComment, {
+      isSelf: authorId === String(viewerId),
+      viewerFollowsOwner: followingSet.has(authorId),
+    })
+    return { ...post, canComment }
   })
 }
 
@@ -90,7 +118,10 @@ export const createPost = async (req, res, next) => {
     res.status(201).json({ post: formatted })
   } catch (e) {
     if (e.status && e.expose) {
-      return res.status(e.status).json({ error: e.message })
+      return res.status(e.status).json({
+        error: e.message,
+        ...(e.code ? { code: e.code } : {}),
+      })
     }
     if (e.message?.includes("IMAGEKIT_PRIVATE_KEY")) {
       return res.status(503).json({ error: "Image upload is not configured" })
@@ -287,6 +318,21 @@ export const addComment = async (req, res, next) => {
       throw err
     }
     await assertNotBlocked(userId, post.userId)
+
+    const postAuthorId = String(post.userId)
+    if (postAuthorId !== String(userId)) {
+      const author = await User.findById(postAuthorId).select("privacy").lean()
+      if (
+        !(await canViewAs(
+          userId,
+          postAuthorId,
+          normalizePrivacy(author?.privacy).whoCanComment
+        ))
+      ) {
+        throw privacyForbidden("Comments are restricted on this post")
+      }
+    }
+
     if ((post.comments?.length || 0) >= COMMENTS_PER_POST_MAX) {
       return res.status(400).json({
         error: `This post has reached the maximum of ${COMMENTS_PER_POST_MAX} comments`,
@@ -321,7 +367,10 @@ export const addComment = async (req, res, next) => {
     res.status(201).json({ updatedPost: formatted })
   } catch (e) {
     if (e.status && e.expose) {
-      return res.status(e.status).json({ error: e.message })
+      return res.status(e.status).json({
+        error: e.message,
+        ...(e.code ? { code: e.code } : {}),
+      })
     }
     next(e)
   }

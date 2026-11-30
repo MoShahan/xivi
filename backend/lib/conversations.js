@@ -57,10 +57,15 @@ export function formatMessage(doc) {
   }
 }
 
-export function formatOtherUser(user, { online } = {}) {
+export function formatOtherUser(user, { online, hidePresence = false } = {}) {
   if (!user) return null
-  const lastSeenAt = user.lastSeenAt ? new Date(user.lastSeenAt).toISOString() : null
-  const isOnline = online != null ? Boolean(online) : isUserOnline(user._id)
+  const lastSeenAt =
+    hidePresence || !user.lastSeenAt ? null : new Date(user.lastSeenAt).toISOString()
+  const isOnline = hidePresence
+    ? false
+    : online != null
+      ? Boolean(online)
+      : isUserOnline(user._id)
   return {
     _id: String(user._id),
     firstName: user.firstName,
@@ -76,7 +81,7 @@ export function formatOtherUser(user, { online } = {}) {
  * @param {object} conversation
  * @param {string} viewerId
  * @param {object} otherUser
- * @param {{ isFriend?: boolean }} [opts]
+ * @param {{ isFriend?: boolean, hidePresence?: boolean }} [opts]
  */
 export function formatConversation(conversation, viewerId, otherUser, opts = {}) {
   const c = conversation.toObject ? conversation.toObject() : { ...conversation }
@@ -90,7 +95,7 @@ export function formatConversation(conversation, viewerId, otherUser, opts = {})
   return {
     _id: String(c._id),
     box: isFriend ? "friends" : "requests",
-    otherUser: formatOtherUser(otherUser),
+    otherUser: formatOtherUser(otherUser, { hidePresence: Boolean(opts.hidePresence) }),
     lastMessageText: c.lastMessageText || "",
     lastMessageAt: c.lastMessageAt ? new Date(c.lastMessageAt).toISOString() : null,
     lastSenderId: c.lastSenderId ? String(c.lastSenderId) : null,

@@ -2,6 +2,7 @@ import User from "../models/User.js"
 
 import { httpError, isBlockedEitherWay } from "./blocks.js"
 import { isValidObjectId } from "./objectId.js"
+import { canViewAs, normalizePrivacy, privacyForbidden } from "./privacy.js"
 
 export const MENTIONS_MAX = 10
 
@@ -89,7 +90,7 @@ export async function resolveMentions({ text, mentionedUserIds, actorId }) {
 
   const body = typeof text === "string" ? text : ""
   const users = await User.find({ _id: { $in: ids } })
-    .select("_id firstName lastName isActive")
+    .select("_id firstName lastName isActive privacy")
     .lean()
   const byId = Object.fromEntries(users.map(u => [String(u._id), u]))
 
@@ -104,6 +105,11 @@ export async function resolveMentions({ text, mentionedUserIds, actorId }) {
     }
     if (String(actorId) !== id && (await isBlockedEitherWay(actorId, id))) {
       throw httpError(400, "Cannot mention a blocked user")
+    }
+    if (
+      !(await canViewAs(actorId, id, normalizePrivacy(user.privacy).whoCanMention))
+    ) {
+      throw privacyForbidden(`@${mentionDisplayName(user)} does not allow mentions from you`)
     }
 
     const display = mentionDisplayName(user)

@@ -4,6 +4,7 @@ import Conversation from "../models/Conversation.js"
 import User from "../models/User.js"
 
 import { isValidObjectId } from "./objectId.js"
+import { canViewAs, normalizePrivacy } from "./privacy.js"
 import { verifyAccessTokenString } from "./tokens.js"
 
 /** @type {import("socket.io").Server | null} */
@@ -77,11 +78,12 @@ function frontendOrigins() {
 }
 
 async function presencePayload(userId, online) {
-  const user = await User.findById(userId).select("lastSeenAt")
+  const user = await User.findById(userId).select("lastSeenAt privacy")
   return {
     userId: String(userId),
     online: Boolean(online),
     lastSeenAt: user?.lastSeenAt ? new Date(user.lastSeenAt).toISOString() : null,
+    audience: normalizePrivacy(user?.privacy).lastSeen,
   }
 }
 
@@ -95,8 +97,10 @@ async function broadcastPresence(userId, online) {
       if (id !== String(userId)) others.add(id)
     }
   }
+  const { audience, ...publicPayload } = payload
   for (const otherId of others) {
-    emitToUser(otherId, "presence", payload)
+    if (!(await canViewAs(otherId, userId, audience))) continue
+    emitToUser(otherId, "presence", publicPayload)
   }
 }
 

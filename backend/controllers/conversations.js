@@ -16,12 +16,13 @@ import {
 import { assertFeatureEnabled, isFeatureEnabled } from "../lib/features.js"
 import { isValidObjectId } from "../lib/objectId.js"
 import { pageFromDocs, parseCursorPagination } from "../lib/pagination.js"
+import { canViewAs, normalizePrivacy, privacyForbidden } from "../lib/privacy.js"
 import { emitToConversation, emitToParticipants } from "../lib/realtime.js"
 import Conversation from "../models/Conversation.js"
 import Message from "../models/Message.js"
 import User from "../models/User.js"
 
-const OTHER_USER_FIELDS = "firstName lastName picturePath avatarColor lastSeenAt isActive"
+const OTHER_USER_FIELDS = "firstName lastName picturePath avatarColor lastSeenAt isActive privacy"
 
 function parseBox(query) {
   const raw = typeof query?.box === "string" ? query.box.trim().toLowerCase() : "friends"
@@ -45,7 +46,10 @@ async function hydrateConversation(conversation, viewerId, friendSet) {
   const otherId = otherParticipantId(conversation, viewerId)
   const other = await User.findById(otherId).select(OTHER_USER_FIELDS)
   const isFriend = friendSet ? friendSet.has(otherId) : false
-  return formatConversation(conversation, viewerId, other, { isFriend })
+  const hidePresence =
+    other != null &&
+    !(await canViewAs(viewerId, otherId, normalizePrivacy(other.privacy).lastSeen))
+  return formatConversation(conversation, viewerId, other, { isFriend, hidePresence })
 }
 
 async function getViewerFriendSet(viewerId) {
@@ -163,11 +167,19 @@ export const listConversations = async (req, res, next) => {
       hasMore && last?.lastMessageAt ? new Date(last.lastMessageAt).toISOString() : null
 
     const others = await loadOtherUsers(pageDocs, userId)
-    const conversations = pageDocs.map(doc => {
-      const otherId = otherParticipantId(doc, userId)
-      const other = others.get(otherId)
-      return formatConversation(doc, userId, other, { isFriend: friendSet.has(otherId) })
-    })
+    const conversations = await Promise.all(
+      pageDocs.map(async doc => {
+        const otherId = otherParticipantId(doc, userId)
+        const other = others.get(otherId)
+        const hidePresence =
+          other != null &&
+          !(await canViewAs(userId, otherId, normalizePrivacy(other.privacy).lastSeen))
+        return formatConversation(doc, userId, other, {
+          isFriend: friendSet.has(otherId),
+          hidePresence,
+        })
+      })
+    )
 
     res.status(200).json({ conversations, nextCursor, hasMore })
   } catch (e) {
@@ -231,6 +243,19 @@ export const createConversation = async (req, res, next) => {
     const text = typeof req.body?.text === "string" ? req.body.text.trim() : ""
     if (text && text.length > MESSAGE_TEXT_MAX) {
       return res.status(400).json({ error: "Message is too long" })
+    }
+
+    const existingKey = participantKey(userId, recipientId)
+    const existing = await Conversation.findOne({ participantKey: existingKey }).select("_id")
+    if (!existing) {
+      const allowed = await canViewAs(
+        userId,
+        recipientId,
+        normalizePrivacy(recipient.privacy).whoCanMessage
+      )
+      if (!allowed) {
+        throw privacyForbidden("This user is not accepting new messages from you")
+      }
     }
 
     const { conversation, created } = await findOrCreateConversation(userId, recipientId)

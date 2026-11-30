@@ -3,6 +3,7 @@ import { assertFeatureEnabled } from "../lib/features.js"
 import { formatFriendsList, toFriendId } from "../lib/friends.js"
 import { createNotification } from "../lib/notifications.js"
 import { pageIdList, parsePeoplePagination, resolvePeopleCards } from "../lib/peopleLists.js"
+import { getViewerPermissions } from "../lib/privacy.js"
 import { DEFAULT_AVATAR_COLOR } from "../lib/profileColors.js"
 import { getRelationship, getRelationshipsMap } from "../lib/relationships.js"
 import FriendRequest from "../models/FriendRequest.js"
@@ -39,7 +40,7 @@ export const getUserRelationship = async (req, res, next) => {
     if (!authUserId) return res.status(401).json({ error: "Unauthenticated" })
 
     const { id } = req.params
-    const target = await User.findById(id).select("_id")
+    const target = await User.findById(id).select("_id privacy")
     if (!target) return res.status(404).json({ msg: "User not found" })
 
     const theyBlockedMe = await isBlockedByMe(id, authUserId)
@@ -48,7 +49,8 @@ export const getUserRelationship = async (req, res, next) => {
     }
 
     const relationship = await getRelationship(authUserId, id)
-    res.status(200).json({ relationship })
+    const permissions = await getViewerPermissions(authUserId, id, target.privacy)
+    res.status(200).json({ relationship, permissions })
   } catch (e) {
     next(e)
   }

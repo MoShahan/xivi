@@ -28,7 +28,9 @@ export function errorHandler(err, _req, res, _next) {
   const status = err.status || err.statusCode || 500
   // Client-facing errors (validation, feature flags) - no stack noise in logs.
   if (err.expose && status < 500) {
-    return res.status(status).json({ error: err.message })
+    const body = { error: err.message }
+    if (typeof err.code === "string" && err.code) body.code = err.code
+    return res.status(status).json(body)
   }
 
   console.error(err)

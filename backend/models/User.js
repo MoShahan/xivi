@@ -69,6 +69,62 @@ const UserSchema = new Schema(
     viewedProfile: { type: Number, default: 0 },
     /** Last known activity (login or socket disconnect). Chat presence only. */
     lastSeenAt: { type: Date, default: null },
+    /**
+     * Per-user privacy audiences: everyone | followers | only_me.
+     * Graph counts/lists, last-seen, messaging, comments, mentions.
+     */
+    privacy: {
+      friendsCount: {
+        type: String,
+        enum: ["everyone", "followers", "only_me"],
+        default: "everyone",
+      },
+      friendsList: {
+        type: String,
+        enum: ["everyone", "followers", "only_me"],
+        default: "everyone",
+      },
+      followersCount: {
+        type: String,
+        enum: ["everyone", "followers", "only_me"],
+        default: "everyone",
+      },
+      followersList: {
+        type: String,
+        enum: ["everyone", "followers", "only_me"],
+        default: "everyone",
+      },
+      followingCount: {
+        type: String,
+        enum: ["everyone", "followers", "only_me"],
+        default: "everyone",
+      },
+      followingList: {
+        type: String,
+        enum: ["everyone", "followers", "only_me"],
+        default: "everyone",
+      },
+      lastSeen: {
+        type: String,
+        enum: ["everyone", "followers", "only_me"],
+        default: "everyone",
+      },
+      whoCanMessage: {
+        type: String,
+        enum: ["everyone", "followers", "only_me"],
+        default: "everyone",
+      },
+      whoCanComment: {
+        type: String,
+        enum: ["everyone", "followers", "only_me"],
+        default: "everyone",
+      },
+      whoCanMention: {
+        type: String,
+        enum: ["everyone", "followers", "only_me"],
+        default: "everyone",
+      },
+    },
     /** Hashed refresh token sessions (jti + sha256). Not returned to clients. */
     refreshSessions: {
       type: [

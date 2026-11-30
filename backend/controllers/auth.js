@@ -4,6 +4,7 @@ import { roleForEmail } from "../lib/admins.js"
 import { formatFriendsList } from "../lib/friends.js"
 import { isValidPassword, PASSWORD_POLICY_MESSAGE } from "../lib/password.js"
 import { relationshipCounts } from "../lib/peopleLists.js"
+import { normalizePrivacy } from "../lib/privacy.js"
 import { touchLastSeen } from "../lib/realtime.js"
 import {
   consumeRefreshSession,
@@ -18,6 +19,7 @@ const toSafeUser = userDoc => {
   delete user.refreshSessions
   user.savedPosts = (user.savedPosts || []).map(id => String(id))
   user.following = (user.following || []).map(id => String(id))
+  user.privacy = normalizePrivacy(user.privacy)
   user.role = user.role || "user"
   user.isActive = user.isActive !== false
   return user
@@ -31,6 +33,9 @@ const withFormattedFriends = async userDoc => {
   safeUser.friendCount = counts.friendCount
   safeUser.followerCount = counts.followerCount
   safeUser.followingCount = counts.followingCount
+  safeUser.friendsCountHidden = false
+  safeUser.followersCountHidden = false
+  safeUser.followingCountHidden = false
   return safeUser
 }
 

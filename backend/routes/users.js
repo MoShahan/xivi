@@ -17,12 +17,14 @@ import {
 import {
   deactivateUser,
   discoverUsers,
+  getMyPrivacy,
   getUser,
   getUserFollowers,
   getUserFollowing,
   getUserFriends,
   mentionSuggest,
   reactivateUser,
+  updateMyPrivacy,
   updateProfile,
 } from "../controllers/users.js"
 import { requireObjectId } from "../lib/objectId.js"
@@ -36,6 +38,8 @@ router.get("/discover", verifyAccessToken, authReadLimiter, discoverUsers)
 router.get("/mention-suggest", verifyAccessToken, authReadLimiter, mentionSuggest)
 
 router.patch("/me", verifyAccessToken, authWriteLimiter, uploadPicture, updateProfile)
+router.get("/me/privacy", verifyAccessToken, authReadLimiter, getMyPrivacy)
+router.patch("/me/privacy", verifyAccessToken, authWriteLimiter, updateMyPrivacy)
 
 router.get("/me/friend-requests/count", verifyAccessToken, countIncomingFriendRequests)
 router.get("/me/friend-requests", verifyAccessToken, listFriendRequests)

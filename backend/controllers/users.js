@@ -10,15 +10,22 @@ import {
   relationshipCounts,
   resolvePeopleCards,
 } from "../lib/peopleLists.js"
+import {
+  applyGraphCountPrivacy,
+  assertPrivacyAllowed,
+  filterMentionableOwnerIds,
+  normalizePrivacy,
+  parsePrivacyPatch,
+} from "../lib/privacy.js"
 import { DEFAULT_AVATAR_COLOR, DEFAULT_COVER_COLOR, sanitizeProfileColor } from "../lib/profileColors.js"
-import { getRelationshipsMap } from "../lib/relationships.js"
+import { getRelationship, getRelationshipsMap } from "../lib/relationships.js"
 import { pickSocialFields } from "../lib/social.js"
 import Block from "../models/Block.js"
 import ProfileView, { utcDayKey } from "../models/ProfileView.js"
 import User from "../models/User.js"
 
 const PUBLIC_USER_FIELDS =
-  "_id firstName lastName picturePath avatarColor coverColor location occupation facebook x linkedin instagram friends following viewedProfile createdAt role isActive"
+  "_id firstName lastName picturePath avatarColor coverColor location occupation facebook x linkedin instagram friends following viewedProfile createdAt role isActive privacy"
 
 const DISCOVER_FIELDS = "_id firstName lastName picturePath avatarColor location occupation createdAt"
 
@@ -34,16 +41,30 @@ function sanitizeShortText(raw, max = 100) {
   return raw.trim().replace(/\s+/g, " ").slice(0, max)
 }
 
-/** Public profile JSON (no password). Friends stay as raw ids unless formatted separately. */
-function toPublicUser(userDoc) {
+/**
+ * Public profile JSON (no password).
+ * Raw friend/following ids and privacy prefs are owner-only.
+ * @param {object} userDoc
+ * @param {{ isSelf?: boolean }} [opts]
+ */
+function toPublicUser(userDoc, opts = {}) {
+  const isSelf = Boolean(opts.isSelf)
   const user = userDoc.toObject ? userDoc.toObject() : { ...userDoc }
   delete user.password
   delete user.__v
+  delete user.refreshSessions
   user._id = String(user._id)
-  user.friends = (user.friends || []).map(id => String(id))
-  // following id list is owner-only; counts are public (see attachRelationshipCounts)
+  // following id list is owner-only; counts go through attachRelationshipCounts
   delete user.following
-  user.savedPosts = (user.savedPosts || []).map(id => String(id))
+  if (isSelf) {
+    user.friends = (user.friends || []).map(id => String(id))
+    user.savedPosts = (user.savedPosts || []).map(id => String(id))
+    user.privacy = normalizePrivacy(user.privacy)
+  } else {
+    delete user.friends
+    delete user.savedPosts
+    delete user.privacy
+  }
   user.facebook = user.facebook || ""
   user.x = user.x || ""
   user.linkedin = user.linkedin || ""
@@ -55,13 +76,23 @@ function toPublicUser(userDoc) {
   return user
 }
 
-/** Attach friend / follower / following counts (does not expose following ids). */
-async function attachRelationshipCounts(userDoc, publicUser) {
+/**
+ * Attach friend / follower / following counts with privacy redaction.
+ * @param {object} userDoc
+ * @param {object} publicUser
+ * @param {string|null|undefined} viewerId
+ */
+async function attachRelationshipCounts(userDoc, publicUser, viewerId) {
   const counts = await relationshipCounts(userDoc)
-  publicUser.friendCount = counts.friendCount
-  publicUser.followerCount = counts.followerCount
-  publicUser.followingCount = counts.followingCount
-  return publicUser
+  const privacy = normalizePrivacy(userDoc.privacy)
+  const ownerId = String(userDoc._id)
+  const isSelf = Boolean(viewerId) && String(viewerId) === ownerId
+  let viewerFollowsOwner = false
+  if (viewerId && !isSelf) {
+    const rel = await getRelationship(viewerId, ownerId)
+    viewerFollowsOwner = Boolean(rel.isFollowing)
+  }
+  return applyGraphCountPrivacy(publicUser, counts, privacy, { isSelf, viewerFollowsOwner })
 }
 
 /** Admin: soft-deactivate a user (cannot log in). */
@@ -87,7 +118,11 @@ export const deactivateUser = async (req, res, next) => {
     target.deactivatedBy = authUserId
     await target.save()
 
-    const publicUser = await attachRelationshipCounts(target, toPublicUser(target))
+    const publicUser = await attachRelationshipCounts(
+      target,
+      toPublicUser(target, { isSelf: true }),
+      String(target._id)
+    )
     res.status(200).json({ message: "User deactivated", user: publicUser })
   } catch (e) {
     next(e)
@@ -109,7 +144,11 @@ export const reactivateUser = async (req, res, next) => {
     target.deactivatedBy = null
     await target.save()
 
-    const publicUser = await attachRelationshipCounts(target, toPublicUser(target))
+    const publicUser = await attachRelationshipCounts(
+      target,
+      toPublicUser(target, { isSelf: true }),
+      String(target._id)
+    )
     res.status(200).json({ message: "User reactivated", user: publicUser })
   } catch (e) {
     next(e)
@@ -163,12 +202,56 @@ export const getUser = async (req, res, next) => {
       }
     }
 
-    const publicUser = await attachRelationshipCounts(user, toPublicUser(user))
-    if (viewerId && String(viewerId) === String(id)) {
+    const isSelf = Boolean(viewerId) && String(viewerId) === String(id)
+    const publicUser = await attachRelationshipCounts(
+      user,
+      toPublicUser(user, { isSelf }),
+      viewerId
+    )
+    if (isSelf) {
       publicUser.blockedCount = await Block.countDocuments({ blocker: viewerId })
     }
     res.status(200).json(publicUser)
   } catch (e) {
+    next(e)
+  }
+}
+
+/** GET /users/me/privacy */
+export const getMyPrivacy = async (req, res, next) => {
+  try {
+    const authUserId = req.user?.id
+    if (!authUserId) return res.status(401).json({ error: "Unauthenticated" })
+
+    const user = await User.findById(authUserId).select("privacy")
+    if (!user) return res.status(404).json({ error: "User not found" })
+
+    res.status(200).json({ privacy: normalizePrivacy(user.privacy) })
+  } catch (e) {
+    next(e)
+  }
+}
+
+/** PATCH /users/me/privacy - partial update of audience fields */
+export const updateMyPrivacy = async (req, res, next) => {
+  try {
+    const authUserId = req.user?.id
+    if (!authUserId) return res.status(401).json({ error: "Unauthenticated" })
+
+    const patch = parsePrivacyPatch(req.body)
+    const user = await User.findById(authUserId)
+    if (!user) return res.status(404).json({ error: "User not found" })
+
+    const nextPrivacy = { ...normalizePrivacy(user.privacy), ...patch }
+    user.privacy = nextPrivacy
+    user.markModified("privacy")
+    await user.save()
+
+    res.status(200).json({ privacy: normalizePrivacy(user.privacy) })
+  } catch (e) {
+    if (e.status && e.expose) {
+      return res.status(e.status).json({ error: e.message, ...(e.code ? { code: e.code } : {}) })
+    }
     next(e)
   }
 }
@@ -248,7 +331,11 @@ export const updateProfile = async (req, res, next) => {
 
     await user.save()
 
-    const safe = await attachRelationshipCounts(user, toPublicUser(user))
+    const safe = await attachRelationshipCounts(
+      user,
+      toPublicUser(user, { isSelf: true }),
+      authUserId
+    )
     safe.friends = await formatFriendsList(user.friends)
     safe.following = (user.following || []).map(id => String(id))
     res.status(200).json({ user: safe })
@@ -262,7 +349,7 @@ export const updateProfile = async (req, res, next) => {
 
 const MENTION_SUGGEST_DEFAULT = 8
 const MENTION_SUGGEST_MAX = 15
-const MENTION_CARD_FIELDS = "_id firstName lastName picturePath avatarColor"
+const MENTION_CARD_FIELDS = "_id firstName lastName picturePath avatarColor privacy"
 
 function toMentionCard(u) {
   return {
@@ -324,8 +411,13 @@ export const mentionSuggest = async (req, res, next) => {
         .select(MENTION_CARD_FIELDS)
         .lean()
 
+      const mentionable = await filterMentionableOwnerIds(
+        authUserId,
+        networkUsers.map(u => String(u._id))
+      )
+
       const matched = networkUsers
-        .filter(u => nameMatchesQuery(u, qLower))
+        .filter(u => mentionable.has(String(u._id)) && nameMatchesQuery(u, qLower))
         .sort((a, b) => {
           const an = `${a.firstName || ""} ${a.lastName || ""}`.trim().toLowerCase()
           const bn = `${b.firstName || ""} ${b.lastName || ""}`.trim().toLowerCase()
@@ -361,14 +453,20 @@ export const mentionSuggest = async (req, res, next) => {
       const fill = await User.find(filter)
         .select(MENTION_CARD_FIELDS)
         .sort({ createdAt: -1 })
-        .limit(limit - results.length)
+        .limit(Math.max((limit - results.length) * 3, limit - results.length))
         .lean()
+
+      const mentionableFill = await filterMentionableOwnerIds(
+        authUserId,
+        fill.map(u => String(u._id))
+      )
 
       for (const u of fill) {
         const id = String(u._id)
-        if (seen.has(id) || hideSet.has(id)) continue
+        if (seen.has(id) || hideSet.has(id) || !mentionableFill.has(id)) continue
         seen.add(id)
         results.push(toMentionCard(u))
+        if (results.length >= limit) break
       }
     }
 
@@ -454,10 +552,17 @@ export const getUserFriends = async (req, res, next) => {
 
     const { id } = req.params
     await assertVisibleUser(req, id)
-    const user = await User.findById(id).select("friends")
+    const user = await User.findById(id).select("friends privacy")
     if (!user) {
       return res.status(404).json({ msg: "User not found" })
     }
+
+    await assertPrivacyAllowed(
+      authUserId,
+      id,
+      normalizePrivacy(user.privacy).friendsList,
+      "This friends list is private"
+    )
 
     const pagination = parsePeoplePagination(req.query)
     const hidden = new Set(await hiddenUserIdsForRequest(req))
@@ -484,10 +589,17 @@ export const getUserFollowing = async (req, res, next) => {
 
     const { id } = req.params
     await assertVisibleUser(req, id)
-    const user = await User.findById(id).select("following")
+    const user = await User.findById(id).select("following privacy")
     if (!user) {
       return res.status(404).json({ msg: "User not found" })
     }
+
+    await assertPrivacyAllowed(
+      authUserId,
+      id,
+      normalizePrivacy(user.privacy).followingList,
+      "This following list is private"
+    )
 
     const pagination = parsePeoplePagination(req.query)
     const hidden = new Set(await hiddenUserIdsForRequest(req))
@@ -514,10 +626,17 @@ export const getUserFollowers = async (req, res, next) => {
 
     const { id } = req.params
     await assertVisibleUser(req, id)
-    const exists = await User.exists({ _id: id })
-    if (!exists) {
+    const user = await User.findById(id).select("privacy")
+    if (!user) {
       return res.status(404).json({ msg: "User not found" })
     }
+
+    await assertPrivacyAllowed(
+      authUserId,
+      id,
+      normalizePrivacy(user.privacy).followersList,
+      "This followers list is private"
+    )
 
     const pagination = parsePeoplePagination(req.query)
     const result = await listFollowersPage(id, pagination, authUserId, {
