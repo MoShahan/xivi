@@ -162,8 +162,6 @@ Full feature list for the current app, plus planned items for a later release.
 These are **not** in the current release. Planned for a later update:
 
 - Private friend graphs - option to hide friends / followers / following **lists** from other users (counts may still show)
-- Separate admin SPA / dedicated admin host
-- Moderator role (between regular user and full admin)
 - Comment replies (one-level indent; see below) - @mentions already ship in posts and comments
 - Hashtags on posts (see below)
 - Multiple images per post, image compression, and soft-delete for **owner** self-delete

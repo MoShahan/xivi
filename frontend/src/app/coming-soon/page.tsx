@@ -1,13 +1,11 @@
 "use client"
 
 import {
-  AdminPanelSettingsOutlined,
   AlternateEmail,
   CampaignOutlined,
   ChatBubbleOutlineOutlined,
   EventOutlined,
   ForumOutlined,
-  GavelOutlined,
   GroupsOutlined,
   ImageOutlined,
   MailOutlined,
@@ -157,16 +155,6 @@ const ITEMS: RoadmapItem[] = [
     summary:
       "Hide your friends, followers, and following lists from other people. Counts may still show on your profile.",
     icon: <VisibilityOffOutlined />,
-  },
-  {
-    title: "Dedicated admin host",
-    summary: "A separate admin app or host, so site operations stay out of the everyday social UI.",
-    icon: <AdminPanelSettingsOutlined />,
-  },
-  {
-    title: "Moderator role",
-    summary: "A role between regular member and full admin, for helping keep the community healthy.",
-    icon: <GavelOutlined />,
   },
   {
     title: "Comment replies",
