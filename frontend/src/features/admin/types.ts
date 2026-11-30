@@ -163,6 +163,33 @@ export type AdminPostRow = {
 export type AdminPostSort = "createdAt" | "likes" | "comments"
 export type AdminPostOrder = "asc" | "desc"
 
+export type AdminMediaKind = "image" | "video" | "gif" | "audio"
+export type AdminMediaStatus = "visible" | "hidden" | "all"
+
+export type AdminMediaItem = {
+  _id: string
+  url: string
+  mediaKind: AdminMediaKind
+  description: string
+  createdAt?: string
+  isHiddenByAdmin: boolean
+  user: {
+    _id: string
+    firstName: string
+    lastName: string
+    picturePath: string
+    avatarColor?: string
+  } | null
+}
+
+export type AdminMediaResponse = {
+  items: AdminMediaItem[]
+  kind: AdminMediaKind
+  status: AdminMediaStatus
+  page: number
+  hasMore: boolean
+}
+
 export type AdminPostsResponse = {
   posts: AdminPostRow[]
   page: number

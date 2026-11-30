@@ -9,6 +9,7 @@ import {
   FlagOutlined,
   Menu as MenuIcon,
   PeopleOutlined,
+  PermMediaOutlined,
   VisibilityOffOutlined,
 } from "@mui/icons-material"
 import {
@@ -66,6 +67,13 @@ const NAV_ITEMS: NavItem[] = [
     href: "/admin/posts",
     icon: <ArticleOutlined />,
     match: p => p.startsWith("/admin/posts"),
+  },
+  {
+    id: "media",
+    label: "Media",
+    href: "/admin/media",
+    icon: <PermMediaOutlined />,
+    match: p => p.startsWith("/admin/media"),
   },
   {
     id: "reports",

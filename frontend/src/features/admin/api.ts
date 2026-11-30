@@ -2,6 +2,9 @@ import { api } from "@/lib/api"
 import type { ReportReason } from "@/lib/reportContent"
 
 import type {
+  AdminMediaKind,
+  AdminMediaResponse,
+  AdminMediaStatus,
   AdminPostOrder,
   AdminPostSort,
   AdminPostsResponse,
@@ -57,6 +60,23 @@ export async function fetchAdminPosts(params: {
       q: params.q || undefined,
       sort: params.sort || undefined,
       order: params.order || undefined,
+      page: params.page ?? 1,
+      limit: params.limit ?? 20,
+    },
+  })
+  return data
+}
+
+export async function fetchAdminMedia(params: {
+  kind: AdminMediaKind
+  status?: AdminMediaStatus
+  page?: number
+  limit?: number
+}): Promise<AdminMediaResponse> {
+  const { data } = await api.get<AdminMediaResponse>("/admin/media", {
+    params: {
+      kind: params.kind,
+      status: params.status ?? "visible",
       page: params.page ?? 1,
       limit: params.limit ?? 20,
     },
