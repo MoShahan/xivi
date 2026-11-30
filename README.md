@@ -14,6 +14,7 @@ Share posts with text and images, engage with likes and comments, grow your netw
 
 | Doc                                        | Contents                               |
 | ------------------------------------------ | -------------------------------------- |
+| [Changelog](./CHANGELOG.md)                | Dated history of shipped features      |
 | [Features](./docs/FEATURES.md)             | What the app does today + coming soon  |
 | [Design roadmap](./docs/DESIGN_ROADMAP.md) | UI journey Phases 0–3 with screenshots |
 | [API overview](./docs/API.md)              | REST endpoints and auth header         |
