@@ -17,7 +17,7 @@ import {
 import { useRouter } from "next/navigation"
 
 import { api } from "@/lib/api"
-import { getErrorMessage } from "@/lib/errors"
+import { getErrorMessage, isPrivacyRestrictedError } from "@/lib/errors"
 import type { PaginatedPeople, PeopleListTab } from "@/types/models"
 import { friendIdOf } from "@/types/models"
 
@@ -118,7 +118,11 @@ const PeopleListModal = ({
         setHasMore(Boolean(data.hasMore))
       } catch (err: unknown) {
         if (cancelled) return
-        setError(getErrorMessage(err, "Failed to load people"))
+        setError(
+          isPrivacyRestrictedError(err)
+            ? "This list is private"
+            : getErrorMessage(err, "Failed to load people")
+        )
         setPeople([])
       } finally {
         if (!cancelled) setLoading(false)

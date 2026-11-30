@@ -7,6 +7,20 @@ export type UserRelationship = {
   blockedByMe?: boolean
 }
 
+/** Effective privacy permissions for the viewer toward a target user. */
+export type RelationshipPermissions = {
+  canSeeFriendsCount: boolean
+  canSeeFriendsList: boolean
+  canSeeFollowersCount: boolean
+  canSeeFollowersList: boolean
+  canSeeFollowingCount: boolean
+  canSeeFollowingList: boolean
+  canSeeLastSeen: boolean
+  canMessage: boolean
+  canComment: boolean
+  canMention: boolean
+}
+
 export type FriendRequestUser = {
   _id: string
   firstName?: string

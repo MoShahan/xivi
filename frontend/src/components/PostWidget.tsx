@@ -102,7 +102,8 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
   const { enabled } = useFeatureFlags()
   const canLikePosts = enabled("likesPosts")
   const canLikeComments = enabled("likesComments")
-  const canCommentsCreate = enabled("commentsCreate")
+  const commentsFeatureOn = enabled("commentsCreate")
+  const canCommentsCreate = commentsFeatureOn && post.canComment !== false
   const canCommentsEdit = enabled("commentsEdit")
   const canCommentsDelete = enabled("commentsDelete")
   const canPostsEdit = enabled("postsEdit")
@@ -1450,7 +1451,9 @@ const PostWidget = ({ post, onDeleted }: PostWidgetProps) => {
             </Box>
           ) : comments.length === 0 ? (
             <Typography sx={{ color: medium, fontSize: "0.85rem", py: 1.25, textAlign: "center" }}>
-              Commenting is temporarily disabled.
+              {!commentsFeatureOn
+                ? "Commenting is temporarily disabled."
+                : "Comments are restricted on this post."}
             </Typography>
           ) : null}
         </Box>

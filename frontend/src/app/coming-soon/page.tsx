@@ -13,7 +13,6 @@ import {
   StorefrontOutlined,
   Tag,
   Upcoming,
-  VisibilityOffOutlined,
 } from "@mui/icons-material"
 import { alpha, Box, Button, Divider, Link as MuiLink, Typography, useTheme } from "@mui/material"
 import NextLink from "next/link"
@@ -150,12 +149,6 @@ function HashtagCaptionMockup() {
 }
 
 const ITEMS: RoadmapItem[] = [
-  {
-    title: "Private friend graphs",
-    summary:
-      "Hide your friends, followers, and following lists from other people. Counts may still show on your profile.",
-    icon: <VisibilityOffOutlined />,
-  },
   {
     title: "Comment replies",
     summary:

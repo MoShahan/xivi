@@ -1,3 +1,5 @@
+import type { PrivacySettings } from "@/lib/privacy"
+
 /** Friend list item as returned by the API (formatted objects, not raw ids). */
 export type Friend = {
   _id: string
@@ -32,10 +34,16 @@ export type User = {
   friends: Friend[]
   /** User ids I follow (one-way). Private to me (session/auth payloads). */
   following?: string[]
-  /** Public relationship counts (prefer these over array lengths on profiles). */
-  friendCount?: number
-  followerCount?: number
-  followingCount?: number
+  /** Public relationship counts (prefer these over array lengths on profiles). Null when hidden. */
+  friendCount?: number | null
+  followerCount?: number | null
+  followingCount?: number | null
+  /** True when the viewer may not see this count (show lock placeholder). */
+  friendsCountHidden?: boolean
+  followersCountHidden?: boolean
+  followingCountHidden?: boolean
+  /** Own privacy prefs (self payloads / settings only). */
+  privacy?: PrivacySettings
   /** Post ids the user has bookmarked (private). */
   savedPosts?: string[]
   location?: string
@@ -153,6 +161,8 @@ export type Post = {
   updatedAt?: string
   /** Set when description or image was edited (not on like / comment). */
   editedAt?: string | null
+  /** Viewer may comment on this post (author privacy). Defaults true when omitted. */
+  canComment?: boolean
   user?: Pick<User, "firstName" | "lastName" | "location" | "picturePath" | "avatarColor"> | null
 }
 
@@ -191,6 +201,7 @@ export type CreatePostFormValues = {
 export type ApiErrorBody = {
   msg?: string
   error?: string
+  code?: string
 }
 
 /** Resolve a friend entry id whether it is a formatted object or a legacy string id. */

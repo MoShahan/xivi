@@ -13,7 +13,7 @@ import {
 
 import { useAppSelector } from "@/app/hooks"
 import AppShell from "@/components/AppShell"
-import EmptyState from "@/components/EmptyState"
+import PrivacySettingsForm from "@/components/PrivacySettingsForm"
 import { api } from "@/lib/api"
 import { getErrorMessage } from "@/lib/errors"
 import { FEATURE_CATALOG_GROUPS, type FeatureFlagKey } from "@/lib/featureCatalog"
@@ -54,22 +54,23 @@ const SettingsPage = () => {
       <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.5 }}>
         Settings
       </Typography>
+      <Typography sx={{ color: "text.secondary", mb: 2, lineHeight: 1.5 }}>
+        Personal settings for your account.
+      </Typography>
 
-      {!isAdmin ? (
-        <>
-          <Typography sx={{ color: "text.secondary", mb: 2, lineHeight: 1.5 }}>
-            Personal settings for your account.
+      <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5, fontSize: "1.1rem" }}>
+        Privacy
+      </Typography>
+      <PrivacySettingsForm />
+
+      {isAdmin ? (
+        <Box sx={{ mt: 4 }}>
+          <Typography variant="h6" sx={{ fontWeight: 700, mb: 0.5, fontSize: "1.1rem" }}>
+            Site settings / Features
           </Typography>
-          <EmptyState
-            title="Coming soon"
-            description="Personal settings are not available yet. Preferences like privacy and notification options will land in a later update."
-          />
-        </>
-      ) : (
-        <>
           <Typography sx={{ color: "text.secondary", mb: 2, lineHeight: 1.5 }}>
-            Site settings / Features - toggles apply to users with role <strong>user</strong> only.
-            Admins always keep full capability. Changes save immediately.
+            Toggles apply to users with role <strong>user</strong> only. Admins always keep full
+            capability. Changes save immediately.
           </Typography>
           <Alert severity="info" sx={{ mb: 2.5 }}>
             Turning a feature off hides related controls for regular users and rejects those API
@@ -146,8 +147,8 @@ const SettingsPage = () => {
               </Box>
             </Box>
           ))}
-        </>
-      )}
+        </Box>
+      ) : null}
     </AppShell>
   )
 }

@@ -10,6 +10,7 @@ import {
   Instagram,
   LinkedIn,
   LocationOnOutlined,
+  Lock,
   LockOpen,
   ManageAccountsOutlined,
   PersonOff,
@@ -257,11 +258,25 @@ const UserWidget = ({ userId, url, isOwnProfile: isOwnProfileProp, onUserLoaded 
   }
 
   const displayUrl = url || user.picturePath || ""
+  const friendsHidden = Boolean(user.friendsCountHidden) || user.friendCount === null
+  const followersHidden = Boolean(user.followersCountHidden) || user.followerCount === null
+  const followingHidden = Boolean(user.followingCountHidden) || user.followingCount === null
   const friendCount =
-    typeof user.friendCount === "number" ? user.friendCount : Array.isArray(user.friends) ? user.friends.length : 0
-  const followerCount = typeof user.followerCount === "number" ? user.followerCount : 0
-  const followingCount =
-    typeof user.followingCount === "number"
+    friendsHidden
+      ? null
+      : typeof user.friendCount === "number"
+        ? user.friendCount
+        : Array.isArray(user.friends)
+          ? user.friends.length
+          : 0
+  const followerCount = followersHidden
+    ? null
+    : typeof user.followerCount === "number"
+      ? user.followerCount
+      : 0
+  const followingCount = followingHidden
+    ? null
+    : typeof user.followingCount === "number"
       ? user.followingCount
       : Array.isArray(user.following)
         ? user.following.length
@@ -274,6 +289,15 @@ const UserWidget = ({ userId, url, isOwnProfile: isOwnProfileProp, onUserLoaded 
     textAlign: "left" as const,
     borderRadius: 1,
     "&:hover": { color: palette.primary.main },
+  }
+
+  const lockedStatSx = {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 0.4,
+    color: medium,
+    fontWeight: 500,
+    cursor: "default",
   }
 
   const activeSocials = SOCIAL_NETWORKS.filter(({ key }) => Boolean((user[key] || "").trim())).map(
@@ -551,38 +575,57 @@ const UserWidget = ({ userId, url, isOwnProfile: isOwnProfileProp, onUserLoaded 
                     {
                       key: "friends" as const,
                       count: friendCount,
+                      hidden: friendsHidden,
                       singular: "friend",
                       plural: "friends",
                     },
                     {
                       key: "followers" as const,
                       count: followerCount,
+                      hidden: followersHidden,
                       singular: "follower",
                       plural: "followers",
                     },
                     {
                       key: "following" as const,
                       count: followingCount,
+                      hidden: followingHidden,
                       singular: "following",
                       plural: "following",
                     },
                   ] as const
-                ).map(stat => (
-                  <Typography
-                    key={stat.key}
-                    component="button"
-                    type="button"
-                    variant="body2"
-                    onClick={() => setPeopleModalTab(stat.key)}
-                    aria-label={`View ${stat.count} ${stat.count === 1 ? stat.singular : stat.plural}`}
-                    sx={{ ...statButtonSx, color: medium, fontWeight: 500 }}
-                  >
-                    <Box component="span" sx={{ color: dark, fontWeight: 700, mr: 0.4 }}>
-                      {stat.count}
-                    </Box>
-                    {stat.count === 1 ? stat.singular : stat.plural}
-                  </Typography>
-                ))}
+                ).map(stat =>
+                  stat.hidden ? (
+                    <Typography
+                      key={stat.key}
+                      component="span"
+                      variant="body2"
+                      aria-label={`${stat.plural} hidden`}
+                      sx={lockedStatSx}
+                    >
+                      <Lock sx={{ fontSize: "0.95rem", color: medium }} aria-hidden />
+                      <Box component="span" sx={{ fontWeight: 600 }}>
+                        Hidden
+                      </Box>
+                      <Box component="span">{stat.plural}</Box>
+                    </Typography>
+                  ) : (
+                    <Typography
+                      key={stat.key}
+                      component="button"
+                      type="button"
+                      variant="body2"
+                      onClick={() => setPeopleModalTab(stat.key)}
+                      aria-label={`View ${stat.count} ${stat.count === 1 ? stat.singular : stat.plural}`}
+                      sx={{ ...statButtonSx, color: medium, fontWeight: 500 }}
+                    >
+                      <Box component="span" sx={{ color: dark, fontWeight: 700, mr: 0.4 }}>
+                        {stat.count}
+                      </Box>
+                      {stat.count === 1 ? stat.singular : stat.plural}
+                    </Typography>
+                  )
+                )}
                 {isOwnProfile ? (
                   <Typography
                     component="button"

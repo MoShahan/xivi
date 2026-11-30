@@ -21,7 +21,7 @@ import { useToast } from "@/providers/ToastProvider"
 import { setFollowing, setFriends } from "@/state"
 import { colorTokens } from "@/theme"
 import type { Friend } from "@/types/models"
-import type { UserRelationship } from "@/types/relationships"
+import type { RelationshipPermissions, UserRelationship } from "@/types/relationships"
 
 type RelationshipActionsProps = {
   userId: string
@@ -86,13 +86,16 @@ const RelationshipActions = ({
 
   const [relUserId, setRelUserId] = useState(userId)
   const [rel, setRel] = useState<UserRelationship>(() => relFromInitial(initial))
+  const [permissions, setPermissions] = useState<RelationshipPermissions | null>(null)
   const [loading, setLoading] = useState(() => initial == null)
   const [busy, setBusy] = useState(false)
-  const canMessage = enabled("messaging") && !rel.blockedByMe
+  const canMessage =
+    enabled("messaging") && !rel.blockedByMe && (permissions == null || permissions.canMessage)
 
   if (relUserId !== userId) {
     setRelUserId(userId)
     setRel(relFromInitial(initial))
+    setPermissions(null)
     setLoading(initial == null)
   }
 
@@ -139,8 +142,12 @@ const RelationshipActions = ({
   const refresh = useCallback(async () => {
     if (!userId || !loggedInId) return
     try {
-      const { data } = await api.get<{ relationship: UserRelationship }>(`/users/${userId}/relationship`)
+      const { data } = await api.get<{
+        relationship: UserRelationship
+        permissions?: RelationshipPermissions
+      }>(`/users/${userId}/relationship`)
       setRel(data.relationship)
+      if (data.permissions) setPermissions(data.permissions)
     } catch {
       // keep last known
     } finally {
@@ -150,14 +157,19 @@ const RelationshipActions = ({
 
   useEffect(() => {
     if (!userId || !loggedInId) return
-    // Discover / friends / followers / following already embed `relationship`.
-    if (initial != null) return
 
     let cancelled = false
     void (async () => {
       try {
-        const { data } = await api.get<{ relationship: UserRelationship }>(`/users/${userId}/relationship`)
-        if (!cancelled) setRel(data.relationship)
+        const { data } = await api.get<{
+          relationship: UserRelationship
+          permissions?: RelationshipPermissions
+        }>(`/users/${userId}/relationship`)
+        if (cancelled) return
+        // Prefer fresh relationship when initial was only a list prefill; always take permissions.
+        if (initial == null) setRel(data.relationship)
+        else setRel(prev => ({ ...prev, ...data.relationship }))
+        if (data.permissions) setPermissions(data.permissions)
       } catch {
         // keep last known
       } finally {
